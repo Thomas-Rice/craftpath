@@ -26,7 +26,7 @@ local DEFAULTS = {
     profession = "Engineering",
     from = 1, to = 300, useMySkill = true, capToLevel = true,
     allowRecipeItems = true, allowFavor = true, spec = "none", overtimeRank = 0,
-    openWithAH = true, tooltip = true, maxOverPct = 25, craftHelper = true, useOwned = true, markBags = true,
+    openWithAH = false, tooltip = true, maxOverPct = 25, craftHelper = true, useOwned = true, markBags = true,
     profitUnknown = false, profitSort = "safe", -- kept for older Prophet data; Prophet has its own now
     resale = "vendor", -- selling what you craft while levelling: "off", "vendor", or "auction" (vendor + AH)
   },
@@ -78,6 +78,11 @@ ns.On("ADDON_LOADED", function(name)
   if name ~= addonName then return end
   CraftPathDB = CraftPathDB or {}
   applyDefaults(CraftPathDB, DEFAULTS)
+  -- 0.17.1: the window no longer pops open with the auction house (there's a button instead)
+  if not CraftPathDB.ahButton then
+    CraftPathDB.ahButton = true
+    CraftPathDB.settings.openWithAH = false
+  end
   -- Full scans before 0.10.12 saved every uncached item under an empty name; drop it.
   CraftPathDB.prices[""], CraftPathDB.ids[""] = nil, nil
   if CraftPathDB.history then CraftPathDB.history[""] = nil end

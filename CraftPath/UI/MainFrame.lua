@@ -18,6 +18,7 @@ local FRAME_W, FRAME_H = 600, 600
 local LIST_TOP, LIST_TOP_BUY = -196, -250 -- list top, without / with the buying bar
 local Money = function(c) return ns.Prices.Money(c) end
 local frame, rows, activeTab = nil, {}, "route"
+local ahButton, placeAHButton -- the auction house button (bottom of the file)
 local widgets = {}
 
 local SPECS = { "none", "goblin", "gnomish" }
@@ -798,6 +799,7 @@ local function create()
   widgets.content = content
 
   frame:SetScript("OnShow", function() UI.Replan() end)
+  frame:HookScript("OnHide", function() if ahButton and ahButton:IsShown() then placeAHButton() end end)
   frame:Hide()
 end
 
@@ -807,15 +809,67 @@ function UI.Toggle()
   frame:SetShown(not frame:IsShown())
 end
 
+-- At the auction house: a "CraftPath" button beside it opens the window docked to its right.
+-- (Only opens by itself with settings.openWithAH, now off by default.) The button is our own
+-- frame, anchored to the auction house but not parented to it (see Keep.lua: taint).
+function placeAHButton()
+  if not (ahButton and AuctionHouseFrame) then return end
+  ahButton:ClearAllPoints()
+  if frame and frame:IsShown() then
+    ahButton:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
+    ahButton:SetText("CraftPath  <<")
+  else
+    ahButton:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 2, -28)
+    ahButton:SetText("CraftPath  >>")
+  end
+end
+
+local function dockToAH()
+  if frame and AuctionHouseFrame then
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
+  end
+end
+
+local function makeAHButton()
+  if ahButton then return end
+  ahButton = CreateFrame("Button", "CraftPathAHButton", UIParent, "UIPanelButtonTemplate")
+  ahButton:SetSize(110, 22)
+  ahButton:SetFrameStrata("HIGH")
+  ahButton:SetScript("OnClick", function()
+    if not frame then create() end
+    if frame:IsShown() then frame:Hide() else dockToAH(); frame:Show() end
+    placeAHButton()
+  end)
+  ahButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("CraftPath")
+    GameTooltip:AddLine("Show or hide your levelling route and shopping list.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  ahButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  ahButton:Hide()
+end
+UI.AHButton = function() return ahButton end -- for tests
+
 function UI.OnAuctionHouse(open)
   if not ns.db then return end
-  if open and settings().openWithAH then
-    if not frame then create() end
-    if AuctionHouseFrame then
-      frame:ClearAllPoints()
-      frame:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
+  if open then
+    makeAHButton()
+    if settings().openWithAH then
+      if not frame then create() end
+      dockToAH()
+      frame:Show()
     end
-    frame:Show()
+    placeAHButton()
+    ahButton:Show()
+  else
+    if ahButton then ahButton:Hide() end
+    if frame and frame:IsShown() and AuctionHouseFrame then
+      -- it was docked to the auction house: close it with it
+      local _, rel = frame:GetPoint(1)
+      if rel == AuctionHouseFrame then frame:Hide() end
+    end
   end
   if frame and frame:IsShown() then UI.Refresh() end
 end

@@ -86,7 +86,15 @@ function Widget:GetText() return self.__text end
 function Widget:GetStringWidth() return 50 end
 function Widget:GetStringHeight() local _, n = tostring(self.__text):gsub("\n", "") return (n + 1) * 12 end
 function Widget:Show() self.__shown = true; local f = self.__scripts.OnShow; if f then f(self) end end
-function Widget:Hide() self.__shown = false end
+function Widget:Hide()
+  local was = self.__shown
+  self.__shown = false
+  local f = self.__scripts.OnHide
+  if was and f then f(self) end
+end
+function Widget:GetPoint(i)
+  for point, p in pairs(self.__points or {}) do return point, p.rel, p.relPoint, p.x end
+end
 function Widget:SetShown(v) if v then self:Show() else self:Hide() end end
 function Widget:IsShown() return self.__shown end
 function Widget:GetChecked() return self.__checked end
@@ -390,9 +398,29 @@ def main():
     ns.pdb.settings.profitSort = "safe"
     ns.pdb.ledger = None
 
-    # Opening the AH docks the window and plans with no prices (expect a clean error).
+    # Opening the AH doesn't open the window: it shows a button that opens it docked beside it.
+    ns.db.settings.openWithAH = True  # an old save: the 0.17.1 migration turned this off on load
+    assert ns.db.ahButton
+    ns.db.settings.openWithAH = False
     fire("AUCTION_HOUSE_SHOW")
     G.__runTimers()
+    btn = G.CraftPathAHButton
+    assert btn is not None and btn.__shown and "CraftPath" in btn.__text
+    assert not (G.CraftPathFrame and G.CraftPathFrame.__shown), "the window opened by itself"
+    btn.Click(btn)
+    G.__runTimers()
+    same = lua.eval("function(a, b) return rawequal(a, b) end")
+    assert G.CraftPathFrame.__shown and same(G.CraftPathFrame.__points["TOPLEFT"].rel, G.AuctionHouseFrame)
+    assert same(btn.__points["TOPLEFT"].rel, G.CraftPathFrame) and "<<" in btn.__text
+    btn.Click(btn)
+    assert not G.CraftPathFrame.__shown and ">>" in btn.__text
+    btn.Click(btn)
+    fire("AUCTION_HOUSE_CLOSED")
+    assert not btn.__shown and not G.CraftPathFrame.__shown, "docked window stayed open after the AH closed"
+    fire("AUCTION_HOUSE_SHOW")
+    btn.Click(btn)
+    G.__runTimers()
+    # With no prices yet the plan is a clean error.
     assert G.CraftPathFrame is not None and G.CraftPathFrame.__shown
     assert ns.lastPlan.error, "expected 'no prices' error before scanning"
 
