@@ -257,7 +257,7 @@ def weekly_flip(prof):
     return {"cheapDay": DAY_NAMES[cheap], "cheapPct": round(ok[cheap][0], 4),
             "dearDay": DAY_NAMES[dear], "dearPct": round(ok[dear][0], 4), "flipGain": round(gain, 4),
             "seen": min(ok[cheap][1], ok[dear][1]),
-            "weekPct": [round(prof[w][0], 4) if w in prof else None for w in range(1, 8)]}
+            **{"wk" + DAY_NAMES[w]: (round(prof[w][0], 4) if w in prof else None) for w in range(1, 8)}}
 
 
 def build(args):
@@ -385,7 +385,7 @@ def build(args):
         wprof, weeks = weekly_profile(dm)
         flip = weekly_flip(wprof)
         row.update({"cheapDay": None, "cheapPct": None, "dearDay": None, "dearPct": None, "flipGain": None,
-                    "seen": 0, "weekPct": None, "weeks": round(weeks, 1)})
+                    "seen": 0, **{"wk" + DAY_NAMES[w]: None for w in range(1, 8)}, "weeks": round(weeks, 1)})
         if flip:
             row.update(flip)
         if prof and prof["best"]:
