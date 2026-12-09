@@ -107,8 +107,15 @@ local function isTracked(name)
   return tracked[name]
 end
 
+-- Every item a recipe uses or makes (and their recipe items): name -> true.
+function Prices.Tracked()
+  isTracked("")
+  return tracked
+end
+
 function Prices.Remember(name, unitPrice)
   if not isTracked(name) then return end
+  if ns.Timing then ns.Timing.Observe(name, unitPrice) end
   local db = ns.db
   db.history = db.history or {}
   local day = math.floor(time() / 86400)

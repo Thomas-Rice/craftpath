@@ -441,6 +441,9 @@ local function create()
   widgets.history = button(frame, "History", 90, function() if ns.LedgerUI then ns.LedgerUI.Toggle() end end,
     "Prophet History", "What you've bought, sold and crafted, and what made you a profit.")
   widgets.history:SetPoint("TOPRIGHT", -258, -30)
+  widgets.timing = button(frame, "Timing", 76, function() if ns.TimingUI then ns.TimingUI.Toggle() end end,
+    "Best time to buy", "When in the day and week each material is usually cheapest, from the prices you've seen.")
+  widgets.timing:SetPoint("TOPRIGHT", -352, -30)
   widgets.refresh = button(frame, "Refresh", 90, function() UI.Recompute() end,
     "Refresh", "Work the list out again from your latest prices. Scan the auction house from the planner for fresh prices.")
   widgets.refresh:SetPoint("TOPRIGHT", -14, -30)

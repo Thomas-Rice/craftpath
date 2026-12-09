@@ -902,5 +902,9 @@ function ns.OnLoaded()
     elseif e and e.none then
       tooltip:AddDoubleLine("|cff33bbffCraftPath|r AH", "none listed |cff999999(" .. ns.Prices.AgeText(name) .. ")|r", 1, 1, 1, 0.6, 0.6, 0.6)
     end
+    local when = ns.Timing and ns.Timing.Summary(name)
+    if when then
+      tooltip:AddDoubleLine("|cff33bbffCraftPath|r cheapest", when, 1, 1, 1, 0.2, 1, 0.2)
+    end
   end)
 end

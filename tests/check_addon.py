@@ -965,6 +965,67 @@ def main():
     ns.db.prices["Never Scanned Gizmo"] = None
     lua.execute("TSM_API = nil"); ns.TSM.Forget()
 
+    # ---- Best time to buy: prices by hour of day and day of week ----
+    ns.db.timing = None
+    lua.execute("""
+      local ns = CraftPathAPI
+      local today = math.floor(time() / 86400)
+      local h = {}
+      for d = 6, 1, -1 do h[#h + 1] = { d = today - d, p = 5000 } end
+      ns.db.history["Dreamfoil"] = h
+      -- four days, three times a day: cheap at 03:00, dear at 18:00 (local time)
+      local base = time() - 5 * 86400
+      local t0 = date("*t", base)
+      for d = 0, 3 do
+        for _, v in ipairs({ { 3, 4000 }, { 12, 5000 }, { 18, 6000 } }) do
+          local t = os.time({ year = t0.year, month = t0.month, day = t0.day + d, hour = v[1], min = 10 })
+          ns.Timing.Observe("Dreamfoil", v[2], t)
+          ns.Timing.Observe("Dreamfoil", v[2] + 500, t + 60) -- same hour: not counted again
+        end
+      end
+    """)
+    tm = ns.db.timing["Dreamfoil"]
+    assert len(lua_list(tm.pts)) == 12 and tm.nd == 4, (len(lua_list(tm.pts)), tm.nd)
+    best, prof = ns.Timing.Best("Dreamfoil")
+    assert best is not None, (prof and prof.n, prof and prof.nd)
+    assert best.best["from"] in (1, 2, 3) and best.best.pct < -0.1, (best.best["from"], best.best.pct)
+    assert best.worst["from"] in (16, 17, 18) and best.worst.pct > 0.1, (best.worst["from"], best.worst.pct)
+    summary = ns.Timing.Summary("Dreamfoil")
+    assert summary and any(h in summary for h in ("01:00", "02:00", "03:00")), summary
+    assert ns.Timing.Best("Copper Bar")[0] is None  # nothing noted yet
+    allp = ns.Timing.Profile(None)
+    assert allp.n == 12
+    # TSM's realm price is noted at login, once per change
+    lua.execute("""
+      TSM_API = { GetCustomPriceValue = function(src, item)
+        if item == "i:13463" and src == "DBMinBuyout" then return 4700 end
+      end }
+    """)
+    ns.db.ids["Dreamfoil"] = 13463
+    ns.TSM.Forget()
+    ns.Timing.SampleTSM(); G.__runTimers()
+    assert ns.db.timing["Dreamfoil"].tsm == 4700
+    n1 = len(lua_list(ns.db.timing["Dreamfoil"].pts))
+    ns.TSM.Forget(); ns.db.timing["Dreamfoil"].last = None
+    ns.Timing.SampleTSM(); G.__runTimers()
+    assert len(lua_list(ns.db.timing["Dreamfoil"].pts)) == n1, "an unchanged TSM price was noted again"
+    lua.execute("TSM_API = nil"); ns.TSM.Forget()
+    # a scan notes the time too
+    before = len(lua_list(ns.db.timing["Dreamfoil"].pts))
+    ns.db.timing["Dreamfoil"].last = None
+    ns.Prices.BeginScan(); ns.Prices.Record("Dreamfoil", 4800, 20, 13463)
+    assert len(lua_list(ns.db.timing["Dreamfoil"].pts)) == before + 1
+    # Prophet's window
+    G.SlashCmdList.PROPHET("timing")
+    assert G.ProphetTimingFrame.__shown
+    ns.TimingUI.Select("Dreamfoil")
+    shown = [f.__text for f in (G.__frames[i] for i in range(1, len(G.__frames) + 1)) if f.__kind == "FontString"]
+    assert any("Usually cheapest" in (t or "") for t in shown), "no summary in the timing window"
+    check_layout(G, "ProphetTimingFrame")
+    ns.TimingUI.Select(None)
+    G.SlashCmdList.PROPHET("timing")
+    assert not G.ProphetTimingFrame.__shown
+
     # Slash command and closing the AH.
     G.SlashCmdList.CRAFTPATH("help")
     fire("AUCTION_HOUSE_CLOSED")

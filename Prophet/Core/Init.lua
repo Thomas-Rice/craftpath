@@ -40,9 +40,12 @@ function Prophet.Slash(msg)
   msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   if msg == "history" or msg == "ledger" then
     ns.LedgerUI.Toggle()
+  elseif msg == "timing" or msg == "when" then
+    ns.TimingUI.Toggle()
   elseif msg == "help" then
     ns.Print("/prophet — Profits: what to craft today for a profit, and smelt your ore or sell it")
     ns.Print("/prophet history — what you've bought, sold and crafted, and what made a profit")
+    ns.Print("/prophet timing — when in the day and week each material is usually cheapest")
   else
     ns.ProfitUI.Toggle()
   end

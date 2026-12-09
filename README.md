@@ -145,3 +145,7 @@ addon exactly (`tests/test_web.py` checks this).
 - Build locally: `npm ci && python3 tools/build_site.py`, then serve `site/`.
 - Every push to `main` that touches the data, planner or site redeploys it (`.github/workflows/site.yml`,
   needs the `CLOUDFLARE_API_TOKEN` repo secret).
+
+### Best time to buy (Prophet 1.2, CraftPath 0.18)
+
+CraftPath notes the time of every price it sees for a crafting material (your scans and searches, and TSM's realm price each time you log in or /reload) and compares it with the item's usual price, in hour-of-day and day-of-week buckets. `/prophet timing` (or the Timing button in Profits) shows when each material, and all materials together, are usually cheapest, with the last two weeks of prices. Item tooltips add a "CraftPath cheapest" line once there are at least 10 prices over 3 days.
