@@ -12,7 +12,8 @@ and keeps a longer history than the game does, in a state folder (history.json: 
 per item for 120 days; intraday.json: one price per item per hour for 30 days).
 
 Writes, for the dashboard:
-  market.json    {rows, meta}: one row per item worth following (signals, trends, best time)
+  market.json    {rows, meta}: one row per item worth following (signals, trends, best time,
+                 cheapest and dearest weekday and the gain from buying on one, selling on the other)
   timing.json    {rows, meta}: hour-of-day and day-of-week pattern per item and for all
                  materials, as % against the item's usual price
   history.json   {days: [...], items: {name: [daily low or null, ...]}} for the page's charts
@@ -218,6 +219,45 @@ def timing_profile(pts, usual_at):
 
 
 DAY_NAMES = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+AH_CUT = 0.05
+
+
+def weekly_profile(dm):
+    """Day-of-week pattern from daily lows: each day against the median of the week around it
+    (3 days either side), so a rising or falling market doesn't look like a cheap weekday.
+    Returns {weekday 1..7 (Sunday first): (pct, n)} and how many weeks it spans."""
+    by = {}
+    days = sorted(dm)
+    for d in days:
+        win = [dm[k] for k in range(d - 3, d + 4) if k in dm]
+        if len(win) < 4:
+            continue
+        med = statistics.median(win)
+        if med <= 0:
+            continue
+        w = (time.gmtime(d * 86400).tm_wday + 1) % 7 + 1
+        by.setdefault(w, []).append(min(3.0, max(0.33, dm[d] / med)))  # one odd listing can't swing it
+    if not by:
+        return {}, 0
+    out = {w: (statistics.median(v) - 1, len(v)) for w, v in by.items()}
+    weeks = (days[-1] - days[0] + 1) / 7
+    return out, weeks
+
+
+def weekly_flip(prof):
+    """Cheapest and dearest weekday and the gain from buying on one and selling on the other,
+    after the auction house cut. "seen" is how many times the less-seen of the two days was
+    seen: 1 is an early hint, 3+ a pattern."""
+    ok = dict(prof)
+    if len(ok) < 5:
+        return None
+    cheap = min(ok, key=lambda w: ok[w][0])
+    dear = max(ok, key=lambda w: ok[w][0])
+    gain = (1 + ok[dear][0]) / (1 + ok[cheap][0]) * (1 - AH_CUT) - 1
+    return {"cheapDay": DAY_NAMES[cheap], "cheapPct": round(ok[cheap][0], 4),
+            "dearDay": DAY_NAMES[dear], "dearPct": round(ok[dear][0], 4), "flipGain": round(gain, 4),
+            "seen": min(ok[cheap][1], ok[dear][1]),
+            "weekPct": [round(prof[w][0], 4) if w in prof else None for w in range(1, 8)]}
 
 
 def build(args):
@@ -342,6 +382,12 @@ def build(args):
             "material": is_mat, "watched": name in watched, "days": len(recent),
             "bestTime": None, "bestPct": None, "bestDay": None, "bestDayPct": None,
         }
+        wprof, weeks = weekly_profile(dm)
+        flip = weekly_flip(wprof)
+        row.update({"cheapDay": None, "cheapPct": None, "dearDay": None, "dearPct": None, "flipGain": None,
+                    "seen": 0, "weekPct": None, "weeks": round(weeks, 1)})
+        if flip:
+            row.update(flip)
         if prof and prof["best"]:
             s, pct = prof["best"]
             row["bestTime"] = "%02d:00–%02d:00" % (s, (s + 3) % 24)
