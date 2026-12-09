@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""Builds the data for the private WoW Forever market dashboard.
+
+Reads, from the player's PC:
+  * CraftPath's SavedVariables (CraftPath.lua): every auction price CraftPath has seen, with
+    when it saw it, its daily-low history and its hour-by-hour notes (CraftPath 0.18+).
+  * TSM's AppHelper data (AppData.lua): the realm's lowest buyout for every item, refreshed
+    about hourly by the TSM app, plus the region's sales per day and its usual price.
+  * TSM's SavedVariables (TradeSkillMaster.lua): what each character holds (bags, bank, mail,
+    auctions), to say what to sell.
+and keeps a longer history than the game does, in a state folder (history.json: a daily low
+per item for 120 days; intraday.json: one price per item per hour for 30 days).
+
+Writes, for the dashboard:
+  market.json    {rows, meta}: one row per item worth following (signals, trends, best time)
+  timing.json    {rows, meta}: hour-of-day and day-of-week pattern per item and for all
+                 materials, as % against the item's usual price
+  history.json   {days: [...], items: {name: [daily low or null, ...]}} for the page's charts
+  intraday.json  {items: {name: [[unix hour, price], ...]}} for watched, held and flagged items
+
+Usage:
+  market_dashboard.py --cp CraftPath.lua --tsm-app AppData.lua --tsm-sv TradeSkillMaster.lua
+                      --state DIR --out DIR [--watch watch.json] [--realm PvP-Horde]
+"""
+import argparse
+import csv  # noqa: F401  (kept for parity with the other tools)
+import glob
+import json
+import os
+import re
+import statistics
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(HERE, "..", "CraftPath", "Data")
+
+HISTORY_DAYS = 120
+INTRADAY_DAYS = 30
+PAGE_HISTORY_DAYS = 60
+PAGE_INTRADAY_DAYS = 21
+USUAL_DAYS = 14          # "usual price" = median daily low over this many days
+MIN_SOLD_PER_DAY = 20    # region sales a day for an item to be followed without other reason
+MIN_PRICE = 500          # 5s: cheaper items aren't followed unless watched, held or a material
+MIN_TIMING_POINTS, MIN_TIMING_DAYS = 10, 3
+
+
+# --- reading -----------------------------------------------------------------------------
+
+def lua_table(path, var):
+    from lupa import lua51
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lua.execute(fh.read())
+    return lua, lua.globals()[var]
+
+
+def to_py(lua_type, t):
+    if lua_type(t) == "table":
+        keys = list(t.keys())
+        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
+            return [to_py(lua_type, t[k]) for k in sorted(keys)]
+        return {str(k): to_py(lua_type, t[k]) for k in keys}
+    return t
+
+
+def read_craftpath(path):
+    from lupa.lua51 import lua_type
+    _, db = lua_table(path, "CraftPathDB")
+    prices = to_py(lua_type, db["prices"]) if db["prices"] else {}
+    history = to_py(lua_type, db["history"]) if db["history"] else {}
+    timing = to_py(lua_type, db["timing"]) if db["timing"] else {}
+    ids = to_py(lua_type, db["ids"]) if db["ids"] else {}
+    return prices, history, timing, ids
+
+
+def read_tsm_app(path, realm):
+    """{kind: {"t": downloadTime, "rows": {itemId: {field: value}}}} for the realm and region."""
+    with open(path, encoding="utf-8") as fh:
+        src = fh.read()
+    out = {}
+    pat = r'LoadData\("([A-Z_]+)","([^"]+)",\[\[return \{downloadTime=(\d+),fields=\{([^}]*)\},data=\{(.*?)\}\}\]\]'
+    for m in re.finditer(pat, src, re.S):
+        kind, where, dt, fields, data = m.groups()
+        if where != realm and not kind.startswith(("AUCTIONDB_REGION", "AUCTIONDB_COMMODITY")):
+            continue
+        fields = [f.strip('"') for f in fields.split(",")]
+        rows = {}
+        for r in re.findall(r"\{([^{}]*)\}", data):
+            parts = r.split(",")
+            key = parts[0].strip('"')
+            if not key.isdigit():
+                continue
+            vals = {}
+            for f, v in zip(fields[1:], parts[1:]):
+                try:
+                    vals[f] = int(v, 32)
+                except ValueError:
+                    pass
+            rows[int(key)] = vals
+        out[kind] = {"t": int(dt), "rows": rows}
+    return out
+
+
+def read_holdings(path):
+    """{itemId: {"total": n, "where": {"Character": n}}} across characters."""
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        s = fh.read()
+    out = {}
+    pat = r'\["s@([^"]*)@internalData@(bagQuantity|bankQuantity|mailQuantity|auctionQuantity|reagentBankQuantity)"\] = \{(.*?)\n\}'
+    for m in re.finditer(pat, s, re.S):
+        who = m.group(1).split(" - ")[0]
+        for item, n in re.findall(r'\["i:(\d+)"\] = (\d+)', m.group(3)):
+            e = out.setdefault(int(item), {"total": 0, "where": {}})
+            e["total"] += int(n)
+            e["where"][who] = e["where"].get(who, 0) + int(n)
+    return out
+
+
+def materials():
+    """Names of everything a CraftPath recipe uses or makes."""
+    names = set()
+    for f in glob.glob(os.path.join(DATA_DIR, "*.lua")):
+        with open(f, encoding="utf-8") as fh:
+            for line in fh:
+                p = line.strip().split("|")
+                if len(p) > 8 and p[1].isdigit():
+                    names.add(p[0])
+                    for part in p[8].split(";"):
+                        names.add(part.split("*")[0])
+    return names
+
+
+# --- state ---------------------------------------------------------------------------------
+
+def load_json(path, default):
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    return default
+
+
+def save_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def note_day(hist, name, item_id, day, price):
+    e = hist.setdefault(name, {"id": item_id, "d": {}})
+    if item_id:
+        e["id"] = item_id
+    k = str(day)
+    if price > 0 and (k not in e["d"] or price < e["d"][k]):
+        e["d"][k] = int(price)
+
+
+def note_hour(intra, name, hour, price):
+    pts = intra.setdefault(name, [])
+    for p in pts[-48:]:
+        if p[0] == hour:
+            if price < p[1]:
+                p[1] = int(price)
+            return
+    pts.append([hour, int(price)])
+
+
+# --- analysis ------------------------------------------------------------------------------
+
+def local_clock(hour):
+    lt = time.localtime(hour * 3600)
+    return lt.tm_hour, (lt.tm_wday + 1) % 7 + 1  # weekday 1 = Sunday, as in WoW's date()
+
+
+def timing_profile(pts, usual_at):
+    """Hour-of-day and weekday ratios against the usual price at the time."""
+    hs, hn, ws, wn = {}, {}, {}, {}
+    days = set()
+    for hour, price in pts:
+        u = usual_at(hour // 24)
+        if not u:
+            continue
+        r = price / u
+        h, w = local_clock(hour)
+        hs[h] = hs.get(h, 0) + r
+        hn[h] = hn.get(h, 0) + 1
+        ws[w] = ws.get(w, 0) + r
+        wn[w] = wn.get(w, 0) + 1
+        days.add(hour // 24)
+    n = sum(hn.values())
+    if n < MIN_TIMING_POINTS or len(days) < MIN_TIMING_DAYS:
+        return None
+    mean = sum(hs.values()) / n
+    hours = {h: (hs[h] / hn[h] / mean - 1, hn[h]) for h in hs}
+    wdays = {w: (ws[w] / wn[w] / mean - 1, wn[w]) for w in ws}
+    best = worst = None
+    for start in range(24):
+        s = c = 0
+        for k in range(3):
+            h = (start + k) % 24
+            if h in hs:
+                s += hs[h]
+                c += hn[h]
+        if c < 2:
+            continue
+        pct = s / c / mean - 1
+        if best is None or pct < best[1]:
+            best = (start, pct)
+        if worst is None or pct > worst[1]:
+            worst = (start, pct)
+    bd = min(((w, v[0]) for w, v in wdays.items() if v[1] >= 2), key=lambda x: x[1], default=None)
+    wd = max(((w, v[0]) for w, v in wdays.items() if v[1] >= 2), key=lambda x: x[1], default=None)
+    return {"n": n, "days": len(days), "hours": hours, "wdays": wdays, "best": best, "worst": worst,
+            "bestDay": bd, "worstDay": wd}
+
+
+DAY_NAMES = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+
+def build(args):
+    now = int(time.time())
+    today = now // 86400
+    cur_hour = now // 3600
+    os.makedirs(args.state, exist_ok=True)
+    os.makedirs(args.out, exist_ok=True)
+    hist = load_json(os.path.join(args.state, "history.json"), {"items": {}})["items"]
+    intra = load_json(os.path.join(args.state, "intraday.json"), {"items": {}})["items"]
+    watch = load_json(args.watch, []) if args.watch else []
+
+    prices, cp_hist, cp_timing, ids = read_craftpath(args.cp)
+    name_of = {}
+    for n, v in prices.items():
+        if v.get("id"):
+            name_of.setdefault(int(v["id"]), n)
+    for n, i in ids.items():
+        try:
+            name_of.setdefault(int(i), n)
+        except (TypeError, ValueError):
+            pass
+    id_of = {n: i for i, n in name_of.items()}
+
+    # 1. CraftPath: daily lows, latest scan prices and hourly notes
+    for name, h in cp_hist.items():
+        for e in (h if isinstance(h, list) else []):
+            note_day(hist, name, id_of.get(name), int(e["d"]), e["p"])
+    for name, v in prices.items():
+        if v.get("p") and v.get("t"):
+            note_day(hist, name, v.get("id"), int(v["t"]) // 86400, v["p"])
+            if int(v["t"]) // 86400 > today - INTRADAY_DAYS:
+                note_hour(intra, name, int(v["t"]) // 3600, v["p"])
+    for name, e in cp_timing.items():
+        for p in (e.get("pts") or []):
+            if isinstance(p, list) and len(p) == 2:
+                note_hour(intra, name, int(p[0]) // 3600, p[1])
+                note_day(hist, name, id_of.get(name), int(p[0]) // 86400, p[1])
+
+    # 2. TSM realm snapshot (about hourly)
+    app = read_tsm_app(args.tsm_app, args.realm) if args.tsm_app else {}
+    realm = app.get("AUCTIONDB_NON_COMMODITY_DATA", {"t": 0, "rows": {}})
+    tsm_hour = realm["t"] // 3600
+    for item_id, r in realm["rows"].items():
+        name = name_of.get(item_id)
+        if name and r.get("minBuyout"):
+            note_hour(intra, name, tsm_hour, r["minBuyout"])
+            note_day(hist, name, item_id, realm["t"] // 86400, r["minBuyout"])
+    region_sale = app.get("AUCTIONDB_REGION_SALE", {"rows": {}})["rows"]
+    realm_hist = app.get("AUCTIONDB_NON_COMMODITY_HISTORICAL", {"rows": {}})["rows"]
+
+    # 3. prune state
+    for name in list(hist):
+        d = hist[name]["d"]
+        for k in [k for k in d if int(k) <= today - HISTORY_DAYS]:
+            del d[k]
+        if not d:
+            del hist[name]
+    for name in list(intra):
+        intra[name] = [p for p in intra[name] if p[0] > cur_hour - INTRADAY_DAYS * 24]
+        intra[name].sort()
+        if not intra[name]:
+            del intra[name]
+    save_json(os.path.join(args.state, "history.json"), {"v": 1, "items": hist})
+    save_json(os.path.join(args.state, "intraday.json"), {"v": 1, "items": intra})
+
+    holdings = read_holdings(args.tsm_sv)
+    mats = materials()
+    watched = set(watch)
+
+    def usual_fn(days_map):
+        cache = {}
+
+        def usual_at(day):
+            if day not in cache:
+                vals = [days_map[d] for d in range(day - USUAL_DAYS, day + 1) if d in days_map]
+                cache[day] = statistics.median(vals) if len(vals) >= 3 else None
+            return cache[day]
+        return usual_at
+
+    rows, timing_rows, flagged = [], [], set()
+    for name, e in hist.items():
+        item_id = e.get("id") or id_of.get(name)
+        dm = {int(k): v for k, v in e["d"].items()}
+        last_day = max(dm)
+        if last_day < today - 3:
+            continue  # not seen for days
+        held = holdings.get(item_id, {}).get("total", 0) if item_id else 0
+        sale = region_sale.get(item_id, {}) if item_id else {}
+        sold = round(sale.get("regionSoldPerDay", 0) / 100, 1)
+        pts = intra.get(name, [])
+        now_price = pts[-1][1] if pts and pts[-1][0] >= cur_hour - 36 else dm[last_day]
+        recent = [dm[d] for d in range(today - USUAL_DAYS + 1, today + 1) if d in dm]
+        if len(recent) < 2 and name not in watched and not held:
+            continue
+        usual = statistics.median(recent) if recent else now_price
+        is_mat = name in mats
+        follow = name in watched or held or is_mat or (sold >= MIN_SOLD_PER_DAY and usual >= MIN_PRICE)
+        if not follow:
+            continue
+        low14, high14 = (min(recent), max(recent)) if recent else (now_price, now_price)
+        d7 = [dm[d] for d in range(today - 6, today + 1) if d in dm]
+        prev7 = [dm[d] for d in range(today - 13, today - 6) if d in dm]
+        d1 = dm.get(today - 1)
+        chg1 = (now_price / d1 - 1) if d1 else None
+        chg7 = (statistics.median(d7) / statistics.median(prev7) - 1) if d7 and prev7 else None
+        vs = now_price / usual - 1 if usual else 0
+        normal = realm_hist.get(item_id, {}).get("historical") if item_id else None
+        signal = ""
+        if len(recent) >= 4 and (sold >= 5 or name in watched or held):
+            if vs <= -0.10 and now_price <= low14 * 1.05:
+                signal = "Buy"
+            elif vs >= 0.15 or (now_price >= high14 * 0.97 and vs >= 0.05):
+                signal = "Sell" if held else "High"
+        prof = timing_profile(pts, usual_fn(dm)) if pts else None
+        row = {
+            "item": name, "id": item_id, "now": int(now_price), "usual": int(usual),
+            "vsUsual": round(vs, 4), "low14": int(low14), "high14": int(high14),
+            "chg1d": None if chg1 is None else round(chg1, 4), "chg7d": None if chg7 is None else round(chg7, 4),
+            "normal": normal, "soldPerDay": sold, "held": held,
+            "heldValue": int(held * now_price * 0.95) if held else 0, "signal": signal,
+            "material": is_mat, "watched": name in watched, "days": len(recent),
+            "bestTime": None, "bestPct": None, "bestDay": None, "bestDayPct": None,
+        }
+        if prof and prof["best"]:
+            s, pct = prof["best"]
+            row["bestTime"] = "%02d:00–%02d:00" % (s, (s + 3) % 24)
+            row["bestPct"] = round(pct, 4)
+            if prof["bestDay"]:
+                row["bestDay"] = DAY_NAMES[prof["bestDay"][0]]
+                row["bestDayPct"] = round(prof["bestDay"][1], 4)
+        rows.append(row)
+        if signal or name in watched or held:
+            flagged.add(name)
+        if prof and (name in watched or held or signal or is_mat):
+            for h, (pct, n) in sorted(prof["hours"].items()):
+                timing_rows.append({"item": name, "kind": "hour", "slot": h, "pct": round(pct, 4), "n": n})
+            for w, (pct, n) in sorted(prof["wdays"].items()):
+                timing_rows.append({"item": name, "kind": "day", "slot": w, "pct": round(pct, 4), "n": n})
+
+    # all materials together: pool their hour/day ratios
+    pool_h, pool_w = {}, {}
+    for name in mats:
+        pts = intra.get(name)
+        if not pts or name not in hist:
+            continue
+        dm = {int(k): v for k, v in hist[name]["d"].items()}
+        ua = usual_fn(dm)
+        for hour, price in pts:
+            u = ua(hour // 24)
+            if not u:
+                continue
+            h, w = local_clock(hour)
+            pool_h.setdefault(h, []).append(price / u)
+            pool_w.setdefault(w, []).append(price / u)
+    alln = sum(len(v) for v in pool_h.values())
+    if alln:
+        mean = sum(sum(v) for v in pool_h.values()) / alln
+        for h, v in sorted(pool_h.items()):
+            timing_rows.append({"item": "All materials", "kind": "hour", "slot": h, "pct": round(sum(v) / len(v) / mean - 1, 4), "n": len(v)})
+        for w, v in sorted(pool_w.items()):
+            timing_rows.append({"item": "All materials", "kind": "day", "slot": w, "pct": round(sum(v) / len(v) / mean - 1, 4), "n": len(v)})
+
+    # top movers today also get a chart
+    movers = sorted((r for r in rows if r["chg1d"] is not None and r["soldPerDay"] >= MIN_SOLD_PER_DAY),
+                    key=lambda r: abs(r["chg1d"]), reverse=True)[:40]
+    flagged |= {r["item"] for r in movers}
+
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        code = fh.read()
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    meta = [
+        {"label": "market_dashboard.py", "value": code, "type": "code", "lang": "python"},
+        {"label": "Inputs", "value": "CraftPath scans (CraftPath.lua), TSM realm data (AppData.lua, %s), TSM holdings (TradeSkillMaster.lua)"
+            % time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(realm["t"])) if realm["t"] else "CraftPath scans"},
+        {"label": "Built", "value": stamp},
+        {"label": "Prices", "value": "copper; usual = median daily low over the last %d days" % USUAL_DAYS},
+    ]
+    rows.sort(key=lambda r: r["item"])
+    save_json(os.path.join(args.out, "market.json"), {"rows": rows, "meta": meta})
+    save_json(os.path.join(args.out, "timing.json"), {"rows": timing_rows, "meta": meta[1:]})
+
+    page_names = {r["item"] for r in rows}
+    days = list(range(today - PAGE_HISTORY_DAYS + 1, today + 1))
+    hist_out = {}
+    for name in page_names:
+        dm = hist[name]["d"]
+        series = [dm.get(str(d)) for d in days]
+        if any(v is not None for v in series):
+            hist_out[name] = series
+    save_json(os.path.join(args.out, "history.json"), {"days": [d * 86400 for d in days], "items": hist_out})
+    intra_out = {}
+    for name in flagged:
+        pts = [p for p in intra.get(name, []) if p[0] > cur_hour - PAGE_INTRADAY_DAYS * 24]
+        if pts:
+            intra_out[name] = [[p[0] * 3600, p[1]] for p in pts]
+    save_json(os.path.join(args.out, "intraday.json"), {"items": intra_out})
+    print(json.dumps({"rows": len(rows), "timingRows": len(timing_rows), "historyItems": len(hist_out),
+                      "intradayItems": len(intra_out), "stateItems": len(hist), "built": stamp,
+                      "tsmData": realm["t"]}))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--cp", required=True)
+    ap.add_argument("--tsm-app")
+    ap.add_argument("--tsm-sv")
+    ap.add_argument("--state", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--watch")
+    ap.add_argument("--realm", default="PvP-Horde")
+    build(ap.parse_args(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
