@@ -5,6 +5,14 @@
 local _, ns = ...
 ns.RawData = ns.RawData or {}
 ns.RawData.TrainerCosts = {
+  ["Cooking"] = {
+    ["Boiled Clams"] = 90,
+    ["Coyote Steak"] = 90,
+    ["Crab Cake"] = 180,
+    ["Dry Pork Ribs"] = 135,
+    ["Goblin Deviled Clams"] = 270,
+    ["Spider Sausage"] = 3600,
+  },
   ["Mining"] = {
     ["Azerothium Bar"] = 45000,
     ["Heavy Thorium Bar"] = 45000,
