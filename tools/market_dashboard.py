@@ -7,7 +7,7 @@ Reads, from the player's PC:
   * TSM's AppHelper data (AppData.lua): the realm's lowest buyout for every item, refreshed
     about hourly by the TSM app, plus the region's sales per day and its usual price.
   * TSM's SavedVariables (TradeSkillMaster.lua): what each character holds (bags, bank, mail,
-    auctions), to say what to sell.
+    auctions), to say what to sell, and TSM's record of every auction buy and sale.
 and keeps a longer history than the game does, in a state folder (history.json: a daily low
 per item for 120 days; intraday.json: one price per item per hour for 30 days).
 
@@ -18,13 +18,16 @@ Writes, for the dashboard:
                  materials, as % against the item's usual price
   history.json   {days: [...], items: {name: [daily low or null, ...]}} for the page's charts
   intraday.json  {items: {name: [[unix hour, price], ...]}} for watched, held and flagged items
+  trades.json    {rows, meta}: per item you bought on the auction house, what you paid, what you
+                 sold for, profit on the ones sold (first in, first out) and what's still unsold
 
 Usage:
   market_dashboard.py --cp CraftPath.lua --tsm-app AppData.lua --tsm-sv TradeSkillMaster.lua
                       --state DIR --out DIR [--watch watch.json] [--realm PvP-Horde]
 """
 import argparse
-import csv  # noqa: F401  (kept for parity with the other tools)
+import csv
+import io
 import glob
 import json
 import os
@@ -118,6 +121,91 @@ def read_holdings(path):
             e["total"] += int(n)
             e["where"][who] = e["where"].get(who, 0) + int(n)
     return out
+
+
+def read_tsm_ledger(path):
+    """TSM's auction buys and sales, oldest first: [(time, kind, item id, qty, price each)].
+    Buy prices are what was paid; sale prices are what came in, after the auction cut."""
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        s = fh.read()
+    out = []
+    for kind, field in (("buy", "csvBuys"), ("sell", "csvSales")):
+        for m in re.finditer(r'\["r@[^"]*@internalData@%s"\] = "((?:[^"\\]|\\.)*)"' % field, s):
+            text = m.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape", "replace")
+            for r in csv.DictReader(io.StringIO(text)):
+                ident = re.match(r"i:(\d+)", r.get("itemString") or "")
+                if not ident or r.get("source") != "Auction":
+                    continue
+                try:
+                    out.append((int(r["time"]), kind, int(ident.group(1)), int(r["quantity"]), float(r["price"])))
+                except (TypeError, ValueError):
+                    continue
+    out.sort()
+    return out
+
+
+def trades(ledger, name_of, held_of, price_of, since):
+    """Per item bought on the auction house: bought/sold since `since`, profit on sales matched
+    first in, first out against earlier buys, and unsold copies (capped at what you hold)."""
+    per = {}
+    for t, kind, item, q, price in ledger:
+        e = per.setdefault(item, {"lots": [], "bought": 0, "spent": 0.0, "sold": 0, "earned": 0.0,
+                                  "matched": 0, "cost": 0.0, "got": 0.0, "lastBuy": None, "lastSell": None})
+        if kind == "buy":
+            e["lots"].append([q, price])
+            e["lastBuy"] = t
+            if t >= since:
+                e["bought"] += q
+                e["spent"] += q * price
+        else:
+            left, cost, got = q, 0.0, 0
+            while left and e["lots"]:
+                lot = e["lots"][0]
+                take = min(left, lot[0])
+                cost, got, left, lot[0] = cost + take * lot[1], got + take, left - take, lot[0] - take
+                if lot[0] <= 0:
+                    e["lots"].pop(0)
+            e["lastSell"] = t
+            if t >= since:
+                e["sold"] += q
+                e["earned"] += q * price
+                e["matched"] += got
+                e["cost"] += cost
+                e["got"] += got * price
+    rows = []
+    for item, e in per.items():
+        if not e["lastBuy"] or (e["bought"] == 0 and e["sold"] == 0):
+            continue
+        held = held_of(item)
+        lots = e["lots"]
+        extra = sum(l[0] for l in lots) - held
+        while extra > 0 and lots:  # the oldest copies went first (crafting, vendor, ...)
+            take = min(extra, lots[0][0])
+            lots[0][0] -= take
+            extra -= take
+            if lots[0][0] <= 0:
+                lots.pop(0)
+        unsold = sum(l[0] for l in lots)
+        unsold_each = sum(l[0] * l[1] for l in lots) / unsold if unsold else None
+        name = name_of.get(item) or "Item %d" % item
+        now = price_of(name)
+        rows.append({
+            "item": name, "id": item,
+            "bought": e["bought"], "avgBuy": round(e["spent"] / e["bought"]) if e["bought"] else None,
+            "spent": round(e["spent"]),
+            "sold": e["sold"], "avgSell": round(e["earned"] / e["sold"]) if e["sold"] else None,
+            "earned": round(e["earned"]),
+            "profit": round(e["got"] - e["cost"]) if e["matched"] else None, "matched": e["matched"],
+            "profitEach": round((e["got"] - e["cost"]) / e["matched"]) if e["matched"] else None,
+            "unsold": unsold, "unsoldEach": round(unsold_each) if unsold_each else None,
+            "now": now, "unsoldGain": round(unsold * (now * 0.95 - unsold_each)) if unsold and now else None,
+            "lastBuy": e["lastBuy"], "lastSell": e["lastSell"],
+            "last": max(e["lastBuy"] or 0, e["lastSell"] or 0),
+        })
+    rows.sort(key=lambda r: -r["last"])
+    return rows
 
 
 def materials():
@@ -461,8 +549,26 @@ def build(args):
         if pts:
             intra_out[name] = [[p[0] * 3600, p[1]] for p in pts]
     save_json(os.path.join(args.out, "intraday.json"), {"items": intra_out})
+
+    # your trades: TSM's record of what you bought and sold on the auction house (90 days)
+    now_of = {r["item"]: r["now"] for r in rows}
+
+    def price_now(name):
+        if name in now_of:
+            return now_of[name]
+        dm = hist.get(name, {}).get("d") or {}
+        return dm[max(dm, key=int)] if dm else None
+    trade_rows = trades(read_tsm_ledger(args.tsm_sv), name_of,
+                        lambda i: holdings.get(i, {}).get("total", 0), price_now, now - 90 * 86400)
+    save_json(os.path.join(args.out, "trades.json"), {"rows": trade_rows, "meta": [
+        {"label": "Inputs", "value": "TSM's auction buys and sales (TradeSkillMaster.lua), last 90 days; "
+                                    "holdings from TSM; prices now from the market rows"},
+        {"label": "Built", "value": stamp},
+        {"label": "Profit", "value": "each sale against the oldest copies bought before it (first in, first out); "
+                                     "sale money is after the 5% cut; copper"}]})
     print(json.dumps({"rows": len(rows), "timingRows": len(timing_rows), "historyItems": len(hist_out),
                       "intradayItems": len(intra_out), "stateItems": len(hist), "built": stamp,
+                      "trades": len(trade_rows),
                       "tsmData": realm["t"]}))
 
 

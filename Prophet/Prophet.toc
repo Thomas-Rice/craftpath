@@ -1,8 +1,8 @@
 ## Interface: 16001, 120100
 ## Title: Prophet
-## Notes: What to craft today for a profit, at today's auction house prices; smelt your ore or sell it; and a history of what you've bought, sold and crafted. A companion to CraftPath.
+## Notes: What to craft today for a profit, at today's auction house prices; smelt your ore or sell it; a history of what you've bought, sold and crafted; and what you paid and sold for on each trade. A companion to CraftPath.
 ## Author: Thomas Rice
-## Version: 1.2.0
+## Version: 1.3.0
 ## RequiredDeps: CraftPath
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper
 ## SavedVariables: ProphetDB

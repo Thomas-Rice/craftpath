@@ -206,7 +206,9 @@ C_MerchantFrame = { GetItemInfo = function(i)
   return ({ { name = "Weak Flux", price = 95, stackCount = 1 }, { name = "Schematic: Thorium Widget", price = 4500, stackCount = 1 },
     { name = "Plans: Secret Forever Hammer", price = 9000, stackCount = 1 } })[i]
 end }
-TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) __tooltipFn = fn end }
+__tooltipFns = {}
+TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) __tooltipFns[#__tooltipFns + 1] = fn end }
+function __tooltipFn(tip, data) for _, fn in ipairs(__tooltipFns) do fn(tip, data) end end
 -- Bags, bank, merchant and the auction house sell frame, for the "keep" marks.
 function GetTime() return now end
 __bag = {}   -- [bag][slot] = item name
@@ -816,7 +818,9 @@ def main():
       function BuyMerchantItem(i, q) end
       C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end
       __invoices = {}
-      function GetInboxInvoiceInfo(i) local v = __invoices[i]; if v then return "seller", v.item, "Bob", v.bid, 0, 0, v.cut, 0, 0, v.count end end
+      -- the game's order: invoiceType, itemName, playerName, bid, buyout, deposit, consignment,
+      -- moneyDelay, etaHour, etaMin, count (etaMin is 0 here, as it is once the money has arrived)
+      function GetInboxInvoiceInfo(i) local v = __invoices[i]; if v then return "seller", v.item, v.buyer or "Bob", v.bid, 0, 0, v.cut, 0, 0, 0, v.count end end
       function GetInboxHeaderInfo(i) return nil, nil, "Auction House", "Auction successful", 0, 0, 29.5 end
       ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame")
       C_Spell = { GetSpellName = function(id) return id == 4242 and "Rough Blasting Powder" or "Hearthstone" end }
@@ -853,6 +857,90 @@ def main():
     assert summ.income.sell == 950, summ.income.sell
     powder = summ["items"]["Rough Blasting Powder"]
     assert powder.made >= 1 and powder.sold >= 6 and powder.profit is not None
+    sale = [evs[i] for i in range(1, len(evs) + 1) if evs[i].k == "sell"][0]
+    assert sale.q == 5, "auction sale quantity %s, wanted 5" % sale.q
+    # the buyer's name can load after the mail: the same sale must not be counted again
+    G.__mail = lua.table_from({1: lua.table_from({})})
+    G.__invoices = lua.table_from({1: lua.table_from({"item": "Copper Bar", "bid": 700, "cut": 35, "count": 2, "buyer": ""})})
+    fire("MAIL_INBOX_UPDATE")
+    G.__invoices[1].buyer = "Alice"
+    fire("MAIL_INBOX_UPDATE")
+    G.__mail = lua.table_from({}); G.__invoices = lua.table_from({})
+    evs = L.Events(None, True)
+    assert sum(1 for i in range(1, len(evs) + 1) if evs[i].k == "sell" and evs[i].n == "Copper Bar") == 1, "sale counted twice"
+
+    # ---- Repair of sales saved by older versions: duplicates go, quantities come from TSM ----
+    saved_events, saved_fixed = ns.pdb.ledger.events, ns.pdb.ledger.fixed
+    t0 = 1796000000
+    old = [
+      {"t": t0, "k": "sell", "n": "Linen Cloth", "q": 0, "g": 950, "ch": "Me-R", "buyer": ""},
+      {"t": t0 + 60, "k": "sell", "n": "Linen Cloth", "q": 0, "g": 950, "ch": "Me-R", "buyer": "Bob"},  # same sale again
+      {"t": t0 + 90, "k": "sell", "n": "Linen Cloth", "q": 0, "g": 950, "ch": "Me-R", "buyer": "Cat"},  # a second sale
+      {"t": t0 + 99, "k": "sell", "n": "Mystery Item", "q": 0, "g": 300, "ch": "Me-R"},                # no TSM record
+    ]
+    ns.pdb.ledger.events = lua.table_from({i + 1: lua.table_from(e) for i, e in enumerate(old)})
+    ns.pdb.ledger.fixed = None
+    ns.db.ids["Linen Cloth"] = 2589
+    G.TradeSkillMasterDB = lua.table_from({"r@PvP@internalData@csvSales":
+      "itemString,stackSize,quantity,price,otherPlayer,player,time,source\n"
+      "i:2589,20,20,47,Bob,Me,%d,Auction\ni:2589,20,20,48,Cat,Me,%d,Auction\ni:2589,1,1,50,Dan,Me,%d,Vendor" % (t0 - 3600, t0 - 1800, t0 - 100)})
+    L.Repair()
+    fixed = lua_list(ns.pdb.ledger.events)
+    assert len(fixed) == 3, [(e.n, e.buyer) for e in fixed]
+    assert [e.q for e in fixed] == [20, 20, 1] and fixed[2].qx and not fixed[0].qx, [(e.n, e.q, e.qx) for e in fixed]
+    assert fixed[0].buyer == "Bob", fixed[0].buyer
+    n_before = len(fixed)
+    L.Repair()  # only once
+    assert len(lua_list(ns.pdb.ledger.events)) == n_before
+    G.TradeSkillMasterDB = None
+    ns.pdb.ledger.events, ns.pdb.ledger.fixed = saved_events, saved_fixed
+
+    # ---- Trades: what you paid and sold for, first in, first out ----
+    lua.execute("""
+      __tradeEvents = {
+        { t = 100, k = "buy", n = "Dreamfoil", q = 10, g = -10000 },  -- 10 at 10s
+        { t = 200, k = "buy", n = "Dreamfoil", q = 10, g = -20000 },  -- 10 at 20s
+        { t = 300, k = "sell", n = "Dreamfoil", q = 15, g = 42750 },  -- 15 at 30s, less 5%
+        { t = 400, k = "craft", n = "Copper Bar", q = 5, g = -500 },  -- crafted, never bought: not a trade
+        { t = 500, k = "sell", n = "Copper Bar", q = 5, g = 1000 },
+      }
+    """)
+    saved_events = ns.pdb.ledger.events
+    ns.pdb.ledger.events = G.__tradeEvents
+    saved_owned = ns.Game.Owned
+    owned = {"Dreamfoil": 5}
+    ns.Game.Owned = lambda name: owned.get(name, 0)
+    tr = {e.name: e for e in lua_list(L.Trades(None))}
+    assert set(tr) == {"Dreamfoil"}, set(tr)
+    d = tr["Dreamfoil"]
+    assert d.bought == 20 and d.avgBuy == 1500 and d.sold == 15 and d.avgSell == 2850, (d.bought, d.avgBuy, d.sold, d.avgSell)
+    # 15 sold against 10 at 10s and 5 at 20s = 2.00g cost; 4.275g in: 2.275g profit
+    assert abs(d.profit - 22750) < 1 and d.open == 5 and d.openEach == 2000, (d.profit, d.open, d.openEach)
+    assert d.now is None or d.unrealised is not None
+    assert "20s" in (L.TooltipLine("Dreamfoil") or "").replace("|cffc7c7cf", "").replace("|r", "") or "unsold" in L.TooltipLine("Dreamfoil")
+    assert L.TooltipLine("Copper Bar") is None
+    owned["Dreamfoil"] = 3  # 2 used for crafting: unsold is the newest 3, at 20s
+    d = {e.name: e for e in lua_list(L.Trades(None))}["Dreamfoil"]
+    assert d.open == 3 and d.openEach == 2000, (d.open, d.openEach)
+    owned["Dreamfoil"] = 5
+    tr = lua_list(L.Trades(250))  # this period: only the sale
+    assert tr[0].bought == 0 and tr[0].sold == 15 and abs(tr[0].profit - 22750) < 1
+    # the Trades view (the test events are from 1970: show all time)
+    saved_period = ns.pdb.settings.ledgerPeriod
+    ns.pdb.settings.ledgerPeriod = "all"
+    G.SlashCmdList.PROPHET("history")
+    t = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Trades" and f.__kind == "Button"][-1]
+    t.Click(t)
+    check_layout(G, "ProphetHistoryFrame")
+    texts = [f.__text for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if isinstance(f.__text, str)]
+    assert any("Avg paid" in x for x in texts) and any(x == "Dreamfoil" for x in texts), "Trades view"
+    t = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Summary" and f.__kind == "Button"][-1]
+    t.Click(t)
+    G.SlashCmdList.PROPHET("history")
+    ns.pdb.ledger.events = saved_events
+    ns.pdb.settings.ledgerPeriod = saved_period
+    ns.Game.Owned = saved_owned
+    evs = L.Events(None, True)
     # the window: every view, inside its width
     G.SlashCmdList.PROPHET("history")
     assert G.ProphetHistoryFrame.__shown

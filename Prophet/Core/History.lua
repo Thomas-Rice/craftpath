@@ -18,6 +18,7 @@ ns.Ledger = ns.Ledger or {}
 local Ledger = ns.Ledger
 
 local MAX_EVENTS = 8000
+local tradeCache, tradeCacheAt -- Ledger.Paid's per-item trades, cleared on each new event
 
 local function charKey()
   return (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "")
@@ -61,6 +62,7 @@ function Ledger.Add(kind, name, qty, gold, extra)
   elseif kind == "sell" or kind == "vsell" then
     it.sold = it.sold + ev.q; it.earned = it.earned + ev.g
   end
+  tradeCache = nil
   if ns.LedgerUI and ns.LedgerUI.Refresh then ns.LedgerUI.Refresh() end
   return ev
 end
@@ -199,24 +201,33 @@ local function readInvoices()
   local l = store()
   local now = time()
   for i = 1, GetInboxNumItems() or 0 do
-    local ok, kind, itemName, buyer, bid, _, _, cut, _, _, count = pcall(GetInboxInvoiceInfo, i)
+    -- invoiceType, itemName, playerName, bid, buyout, deposit, consignment (the cut),
+    -- moneyDelay, etaHour, etaMin, count
+    local ok, kind, itemName, buyer, bid, _, _, cut, _, _, _, count = pcall(GetInboxInvoiceInfo, i)
     if ok and kind == "seller" and itemName and bid then
+      count = (type(count) == "number" and count > 0) and count or 1
       local daysLeft = select(7, GetInboxHeaderInfo(i))
-      -- A mail's expiry time is fixed, so (item, price, count, buyer, expiry) identifies it on
-      -- later visits; expiry is worked out from "days left", so allow it to drift a little.
+      -- A mail's expiry time is fixed, so (item, price, count, expiry) identifies it on later
+      -- visits; expiry is worked out from "days left", so allow it to drift a little. The
+      -- buyer's name isn't part of the key: it can load after the mail does.
       local expires = now + (daysLeft or 0) * 86400
-      local key = table.concat({ itemName, bid, count or 1, buyer or "" }, "|")
-      local seen = l.seenMail[key]
+      local key = table.concat({ itemName, bid, count }, "|")
+      -- Same item and price with the same expiry is the same mail, whatever the rest of the
+      -- key says (older versions put a wrong count and the buyer in it).
+      local prefix = itemName .. "|" .. bid .. "|"
       local dup = false
-      if type(seen) == "table" then
-        for _, x in ipairs(seen.x) do if math.abs(x - expires) < 1800 then dup = true break end end
-      else
-        seen = { t = now, x = {} }; l.seenMail[key] = seen
+      for k, v in pairs(l.seenMail) do
+        if type(v) == "table" and k:sub(1, #prefix) == prefix then
+          for _, x in ipairs(v.x) do if math.abs(x - expires) < 1800 then dup = true break end end
+        end
+        if dup then break end
       end
+      local seen = l.seenMail[key]
+      if type(seen) ~= "table" then seen = { t = now, x = {} }; l.seenMail[key] = seen end
       if not dup then
         seen.x[#seen.x + 1] = math.floor(expires)
         seen.t = now
-        Ledger.Add("sell", itemName, count or 1, bid - (cut or 0), { buyer = buyer, cut = cut })
+        Ledger.Add("sell", itemName, count, bid - (cut or 0), { buyer = buyer, cut = cut })
       end
     end
   end
@@ -226,6 +237,242 @@ local function readInvoices()
   end
 end
 Ledger.ReadInvoices = readInvoices
+
+---------------------------------------------------------------------------
+-- Repair (once): auction sales recorded before Prophet 1.3.0 have a quantity of 0 (the count
+-- was read from the wrong place) and some were recorded twice (once before the buyer's name
+-- had loaded, once after). Duplicates go; quantities come from TSM's own sales records where
+-- TSM is installed, else count as 1 and are marked qx (quantity unknown).
+---------------------------------------------------------------------------
+
+local function split(line)
+  local f = {}
+  for x in (line .. ","):gmatch("([^,]*),") do f[#f + 1] = x end
+  return f
+end
+
+-- TSM's auction sales: { id, q, p (each, after the cut), t (when the mail was read) }
+local function tsmSales()
+  local db = _G.TradeSkillMasterDB
+  local out = {}
+  if type(db) ~= "table" then return out end
+  for k, v in pairs(db) do
+    if type(k) == "string" and type(v) == "string" and k:find("@internalData@csvSales$") then
+      local first = true
+      for line in v:gmatch("[^\r\n]+") do
+        if first then first = false else
+          -- itemString,stackSize,quantity,price,otherPlayer,player,time,source
+          local f = split(line)
+          local id = tonumber((f[1] or ""):match("^i:(%d+)"))
+          if id and f[8] == "Auction" then
+            out[#out + 1] = { id = id, q = tonumber(f[3]), p = tonumber(f[4]), t = tonumber(f[7]) }
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+Ledger.TSMSales = tsmSales
+
+local function itemIdOf(name)
+  local id = ns.db and ns.db.ids and ns.db.ids[name]
+  if not id and C_Item and C_Item.GetItemInfoInstant then
+    local ok, i = pcall(C_Item.GetItemInfoInstant, name)
+    if ok then id = i end
+  end
+  return tonumber(id)
+end
+
+function Ledger.Repair()
+  local l = store()
+  if (l.fixed or 0) >= 1 then return end
+  local function empty(b) return b == nil or b == "" end
+  -- 1. Duplicates: the same sale twice, once with a buyer and once without.
+  local keep, kept, removed = {}, {}, 0
+  for _, ev in ipairs(l.events) do
+    local drop = false
+    if ev.k == "sell" and (ev.q or 0) == 0 then
+      local key = ev.n .. "|" .. ev.g
+      kept[key] = kept[key] or {}
+      for _, p in ipairs(kept[key]) do
+        if not p.paired and math.abs(ev.t - p.t) < 3 * 86400 and empty(ev.buyer) ~= empty(p.buyer) then
+          drop, p.paired = true, true
+          if empty(p.buyer) then p.buyer = ev.buyer end
+          break
+        end
+      end
+      if not drop then table.insert(kept[key], ev) end
+    end
+    if drop then
+      removed = removed + 1
+      local it = l.items[ev.n]
+      if it then it.earned = it.earned - ev.g end
+    else
+      keep[#keep + 1] = ev
+    end
+  end
+  for _, list in pairs(kept) do for _, ev in ipairs(list) do ev.paired = nil end end
+  l.events = keep
+  -- 2. Quantities, from TSM's matching sale: same item, recorded around the time the mail
+  -- was read, and the same money (TSM's price is each, after the cut, so allow rounding).
+  local tsm, fixed, unknown = tsmSales(), 0, 0
+  for _, ev in ipairs(l.events) do
+    if ev.k == "sell" and (ev.q or 0) == 0 then
+      local id, best, bestGap = itemIdOf(ev.n), nil, math.huge
+      for _, s in ipairs(id and tsm or {}) do
+        if not s.used and s.id == id and s.q and s.p and s.t and s.t <= ev.t + 3 * 86400 and s.t >= ev.t - 31 * 86400 then
+          local gap = math.abs(ev.t - s.t)
+          if math.abs(s.q * s.p - ev.g) <= math.max(s.q + 2, ev.g * 0.01) and gap < bestGap then
+            best, bestGap = s, gap
+          end
+        end
+      end
+      if best then
+        best.used = true
+        ev.q = best.q
+        fixed = fixed + 1
+      else
+        ev.q, ev.qx = 1, true
+        unknown = unknown + 1
+      end
+      local it = l.items[ev.n]
+      if it then it.sold = it.sold + ev.q end
+    end
+  end
+  l.fixed = 1
+  if removed + fixed + unknown > 0 then
+    ns.Print(("Prophet repaired your sales history: %d duplicate sales removed, %d quantities filled in from TSM%s.")
+      :format(removed, fixed, unknown > 0 and (", " .. unknown .. " with the quantity unknown (counted as 1)") or ""))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Trades: what you paid and what you sold for, item by item. Each sale is matched to the
+-- oldest copies still unsold (first in, first out), so profit compares like with like. Crafted
+-- copies count too, at their material value, so selling crafts doesn't use up bought ones.
+---------------------------------------------------------------------------
+
+local AH_CUT = 0.05
+
+-- How many you own across characters. With TSM installed: its counts for every character
+-- (bags, bank, mail and auctions), never less than this character's own count now. Without:
+-- this character's bags, bank and mailbox, plus the others as of CraftPath's last-logout
+-- snapshot (which covers crafting items).
+local HOLD_KINDS = { bagQuantity = true, bankQuantity = true, reagentBankQuantity = true, mailQuantity = true,
+  auctionQuantity = true }
+local function holdings()
+  local byId, tsm = {}, false
+  local db = _G.TradeSkillMasterDB
+  if type(db) == "table" then
+    for k, v in pairs(db) do
+      local kind = type(k) == "string" and k:match("^s@.-@internalData@(%a+)$")
+      if kind and HOLD_KINDS[kind] and type(v) == "table" then
+        tsm = true
+        for item, n in pairs(v) do
+          local id = type(item) == "string" and tonumber(item:match("^i:(%d+)$"))
+          if id and type(n) == "number" then byId[id] = (byId[id] or 0) + n end
+        end
+      end
+    end
+  end
+  return function(name)
+    if not (ns.Game and ns.Game.Owned) then return nil end
+    local n = ns.Game.Owned(name) or 0
+    if tsm then
+      local id = itemIdOf(name)
+      return math.max(n, id and byId[id] or 0)
+    end
+    local mine = charKey()
+    for who, snap in pairs(ns.db and ns.db.stock or {}) do
+      local c = who ~= mine and type(snap) == "table" and snap.items and snap.items[name]
+      if type(c) == "table" then n = n + (c[1] or 0) + (c[2] or 0) + (c[3] or 0) end
+    end
+    return n
+  end
+end
+
+function Ledger.Trades(since)
+  local per = {}
+  local function get(n)
+    local e = per[n]
+    if not e then
+      e = { name = n, lots = {}, bought = 0, spent = 0, sold = 0, earned = 0, matched = 0, matchedCost = 0,
+        matchedEarned = 0, unknownQty = false }
+      per[n] = e
+    end
+    return e
+  end
+  for _, ev in ipairs(store().events) do
+    local inPeriod = not since or ev.t >= since
+    if (ev.k == "buy" or ev.k == "vbuy" or ev.k == "craft") and (ev.q or 0) > 0 then
+      local e = get(ev.n)
+      e.lots[#e.lots + 1] = { q = ev.q, each = -ev.g / ev.q }
+      if ev.k == "buy" then
+        e.ah = true
+        e.lastBuy = ev.t
+        if inPeriod then e.bought = e.bought + ev.q; e.spent = e.spent - ev.g; e.active = true end
+      end
+    elseif (ev.k == "sell" or ev.k == "vsell") and (ev.q or 0) > 0 then
+      local e = get(ev.n)
+      local left, cost, got = ev.q, 0, 0
+      while left > 0 and e.lots[1] do
+        local lot = e.lots[1]
+        local take = math.min(left, lot.q)
+        cost, got, left, lot.q = cost + take * lot.each, got + take, left - take, lot.q - take
+        if lot.q <= 0 then table.remove(e.lots, 1) end
+      end
+      if ev.k == "sell" then e.lastSell = ev.t end
+      if inPeriod then
+        e.sold, e.earned, e.active = e.sold + ev.q, e.earned + ev.g, true
+        e.matched, e.matchedCost = e.matched + got, e.matchedCost + cost
+        e.matchedEarned = e.matchedEarned + ev.g * got / ev.q
+        if ev.qx then e.unknownQty = true end
+      end
+    end
+  end
+  local list, owned = {}, holdings()
+  for _, e in pairs(per) do
+    if e.ah and e.active then
+      e.avgBuy = e.bought > 0 and e.spent / e.bought or nil
+      e.avgSell = e.sold > 0 and e.earned / e.sold or nil
+      e.profit = e.matched > 0 and (e.matchedEarned - e.matchedCost) or nil
+      -- Copies used for crafting or otherwise gone aren't unsold: keep only as many as you own
+      -- (the newest copies, as the oldest went first).
+      local have = owned(e.name)
+      if have then
+        local total = 0
+        for _, lot in ipairs(e.lots) do total = total + lot.q end
+        local extra = total - have
+        while extra > 0 and e.lots[1] do
+          local lot = e.lots[1]
+          local take = math.min(extra, lot.q)
+          lot.q, extra = lot.q - take, extra - take
+          if lot.q <= 0 then table.remove(e.lots, 1) end
+        end
+      end
+      local open, openCost = 0, 0
+      for _, lot in ipairs(e.lots) do open, openCost = open + lot.q, openCost + lot.q * lot.each end
+      e.open, e.openEach = open, open > 0 and openCost / open or nil
+      e.now = ns.Prices.AH(e.name)
+      if open > 0 and e.now then e.unrealised = open * (e.now * (1 - AH_CUT) - e.openEach) end
+      e.last = math.max(e.lastBuy or 0, e.lastSell or 0)
+      e.lots = nil
+      list[#list + 1] = e
+    end
+  end
+  table.sort(list, function(a, b) return a.last > b.last end)
+  return list
+end
+
+-- One item's unsold copies and what they cost on average (all time), for tooltips.
+function Ledger.Paid(name)
+  if not tradeCache or time() - tradeCacheAt > 30 then
+    tradeCache, tradeCacheAt = {}, time()
+    for _, e in ipairs(Ledger.Trades(nil)) do tradeCache[e.name] = e end
+  end
+  return tradeCache[name]
+end
 
 -- Crafting: the recipe that was cast, and the market value of the materials it used.
 local byName
@@ -262,7 +509,11 @@ local function onSkillMessage(msg)
 end
 Ledger.OnSkillMessage = onSkillMessage
 
-ns.On("PLAYER_LOGIN", function() Ledger.Hook() end)
+ns.On("PLAYER_LOGIN", function()
+  Ledger.Hook()
+  local ok, err = pcall(Ledger.Repair)
+  if not ok then ns.Print("Prophet couldn't repair the sales history: " .. tostring(err)) end
+end)
 ns.On("MERCHANT_SHOW", snapBags)
 ns.On("BAG_UPDATE_DELAYED", function() if MerchantFrame and MerchantFrame:IsShown() then snapBags() end end)
 ns.On("MAIL_INBOX_UPDATE", readInvoices)
@@ -303,4 +554,21 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
   elseif GetSpellInfo then name = GetSpellInfo(spellID) end
   local r = Ledger.RecipeForCast(spellID, name)
   if r then Ledger.Crafted(r.name) end
+end)
+
+-- Tooltip: what you paid for the copies you haven't sold yet, so you know what to list above.
+function Ledger.TooltipLine(name)
+  local e = name and Ledger.Paid(name)
+  if not (e and e.open > 0 and e.openEach) then return nil end
+  return ns.Prices.Money(e.openEach) .. " each |cff999999(" .. e.open .. " unsold)|r"
+end
+
+ns.On("PLAYER_LOGIN", function()
+  if not (TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item) then return end
+  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+    if not data or not data.id or not ns.pdb then return end
+    local ok, name = pcall(C_Item.GetItemInfo, data.id)
+    local text = ok and Ledger.TooltipLine(name)
+    if text then tooltip:AddDoubleLine("|cff33bbffProphet|r you paid", text, 1, 1, 1, 1, 1, 1) end
+  end)
 end)

@@ -3,6 +3,8 @@
 --
 -- Summary  money in and out, net, crafting profit, skill-ups, best and worst items
 -- Items    per item: made, bought, sold, average cost, average sale, profit
+-- Trades   things you bought on the auction house: what you paid, what you sold for, profit
+--          (each sale against the oldest copies first) and what's still unsold
 -- History  every event, newest first
 
 -- Prophet runs on CraftPath's shared core (prices, recipes, game state, the profit engine),
@@ -19,6 +21,9 @@ local LAYOUTS = {
   summary = { x = { 4, 300 }, w = { 290, 288 }, right = { false, false } },
   -- item | made | bought | sold | avg cost | avg sale | profit
   items = { x = { 4, 214, 262, 310, 358, 430, 502 }, w = { 206, 44, 44, 44, 68, 68, 86 },
+    right = { false, true, true, true, true, true, true } },
+  -- item | bought | avg paid | sold | avg sold | profit | unsold
+  trades = { x = { 4, 178, 226, 300, 344, 418, 506 }, w = { 170, 44, 70, 40, 70, 84, 84 },
     right = { false, true, true, true, true, true, true } },
   -- when | what | item | qty | gold
   history = { x = { 4, 96, 200, 452, 496 }, w = { 88, 100, 248, 40, 92 },
@@ -236,6 +241,58 @@ local function itemRows(s)
   return out
 end
 
+local function tradeTip(e)
+  local t = { e.name }
+  if e.bought > 0 then
+    t[#t + 1] = ("Bought %d on the auction house for %s (%s each)."):format(e.bought, Money(e.spent), Money(e.avgBuy))
+  end
+  if e.sold > 0 then
+    t[#t + 1] = ("Sold %d for %s (%s each, after the 5%% cut)."):format(e.sold, Money(e.earned), Money(e.avgSell))
+  end
+  if e.profit then
+    t[#t + 1] = (e.profit >= 0 and "|cff33ff33" or "|cffff6060") .. ("Profit on %d sold: %s"):format(e.matched, Money(e.profit)) .. "|r"
+    t[#t + 1] = "|cff999999Each sale is set against the oldest copies you still had (first in, first out).|r"
+  end
+  if e.sold > e.matched then
+    t[#t + 1] = ("|cff999999%d sold had no recorded cost (owned before Prophet kept a history).|r"):format(e.sold - e.matched)
+  end
+  if e.open > 0 then
+    t[#t + 1] = ("Not sold yet: %d, paid %s each."):format(e.open, Money(e.openEach))
+    if e.now then
+      t[#t + 1] = ("Auction price now %s: selling them all would make %s after the cut."):format(Money(e.now),
+        Money(e.unrealised or 0))
+    end
+    t[#t + 1] = "|cff999999Copies you used for crafting still count here.|r"
+  end
+  if e.unknownQty then t[#t + 1] = "|cff999999Some older sales have an unknown quantity (counted as 1).|r" end
+  if e.lastBuy then t[#t + 1] = "Last bought " .. date("%d %b %H:%M", e.lastBuy) end
+  if e.lastSell then t[#t + 1] = "Last sold " .. date("%d %b %H:%M", e.lastSell) end
+  return t
+end
+
+local function tradeRows(list)
+  local out = { { "|cff999999Item (hover for details)|r", "|cff999999Bought|r", "|cff999999Avg paid|r", "|cff999999Sold|r",
+    "|cff999999Avg sold|r", "|cffffd100Profit|r", "|cff999999Unsold|r" } }
+  local total, open = 0, 0
+  for _, e in ipairs(list) do
+    total = total + (e.profit or 0)
+    open = open + (e.unrealised or 0)
+    local unsold = ""
+    if e.open > 0 then
+      unsold = tostring(e.open) .. (e.unrealised and ("  " .. signed(e.unrealised)) or "")
+    end
+    out[#out + 1] = {
+      e.name, e.bought > 0 and tostring(e.bought) or "", e.avgBuy and short(e.avgBuy) or "—",
+      e.sold > 0 and tostring(e.sold) or "", e.avgSell and short(e.avgSell) or "—",
+      e.profit and signed(e.profit) or "—", unsold, tip = tradeTip(e),
+    }
+  end
+  if #list == 0 then
+    out[#out + 1] = { "|cff999999Buy something on the auction house and it shows here; sell it and you see the profit.|r" }
+  end
+  return out, total, open
+end
+
 local function historyRows(events)
   local out = { { "|cff999999When|r", "|cff999999What|r", "|cff999999Item|r", "|cff999999Qty|r", "|cff999999Gold|r" } }
   local n = 0
@@ -271,6 +328,14 @@ function UI.Refresh()
   end
   local events = ns.Ledger.Events(since(), s.ledgerMine)
   local sum = ns.Ledger.Summarise(events)
+  if view == "trades" then
+    local list = ns.Ledger.Trades(since())
+    local data, total, open = tradeRows(list)
+    setRows(data, LAYOUTS.trades)
+    widgets.status:SetText(("%s: %d items traded.  Profit on sales %s,  unsold worth %s more than you paid."):format(
+      PERIOD_LABEL[s.ledgerPeriod or "week"], #list, signed(total), signed(open)))
+    return
+  end
   if view == "items" then setRows(itemRows(sum), LAYOUTS.items)
   elseif view == "history" then setRows(historyRows(events), LAYOUTS.history)
   else setRows(summaryRows(sum), LAYOUTS.summary) end
@@ -299,8 +364,8 @@ local function create()
   -- Row 1 (y -30): view tabs   12 ... 300 | period, this character   ... 626
   widgets.tabs = {}
   local prev
-  for _, v in ipairs({ { "summary", "Summary" }, { "items", "Items" }, { "history", "History" } }) do
-    local b = button(frame, v[2], 92, function() view = v[1]; UI.Refresh() end)
+  for _, v in ipairs({ { "summary", "Summary" }, { "items", "Items" }, { "trades", "Trades" }, { "history", "History" } }) do
+    local b = button(frame, v[2], 80, function() view = v[1]; UI.Refresh() end)
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 12, -30) end
     widgets.tabs[v[1]] = b
     prev = b
