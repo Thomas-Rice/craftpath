@@ -47,6 +47,10 @@ USUAL_DAYS = 14          # "usual price" = median daily low over this many days
 MIN_SOLD_PER_DAY = 20    # region sales a day for an item to be followed without other reason
 MIN_PRICE = 500          # 5s: cheaper items aren't followed unless watched, held or a material
 MIN_TIMING_POINTS, MIN_TIMING_DAYS = 10, 3
+EVENT_DAYS = 14          # how long a supply change (data/market-events.json) is taken into account
+FALLING_7D = -0.15       # a 7-day trend this low (or a fresh low) means "still falling": no Buy signal
+GLITCH = 0.35            # a daily low under 35% of the days around it is a one-off listing, not a price
+EVENTS_FILE = os.path.join(HERE, "..", "data", "market-events.json")
 
 
 # --- reading -----------------------------------------------------------------------------
@@ -310,6 +314,37 @@ DAY_NAMES = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 AH_CUT = 0.05
 
 
+def clean_days(dm):
+    """Drop one-off daily lows (a single silly listing) that are far under the days around them."""
+    out = dict(dm)
+    for d, v in dm.items():
+        around = [dm[x] for x in range(d - 3, d + 4) if x != d and x in dm]
+        if len(around) >= 3 and v < GLITCH * statistics.median(around):
+            del out[d]
+    return out
+
+
+def load_events(today):
+    """Supply changes from the last EVENT_DAYS days: {item: (first day of the change, note)}."""
+    try:
+        with open(EVENTS_FILE, encoding="utf-8") as fh:
+            events = json.load(fh).get("events", [])
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for ev in events:
+        try:
+            day = int(time.mktime(time.strptime(ev["date"], "%Y-%m-%d")) // 86400)
+        except (KeyError, ValueError):
+            continue
+        if today - day >= EVENT_DAYS:
+            continue
+        for kind, label in (("more", "more supply"), ("less", "less supply")):
+            for item in ev.get(kind, []):
+                out[item] = (day, "%s since %s (%s)" % (label, time.strftime("%d %b", time.strptime(ev["date"], "%Y-%m-%d")).lstrip("0"), ev.get("title", "")))
+    return out
+
+
 def weekly_profile(dm):
     """Day-of-week pattern from daily lows: each day against the median of the week around it
     (3 days either side), so a rising or falling market doesn't look like a cheap weekday.
@@ -414,6 +449,7 @@ def build(args):
 
     holdings = read_holdings(args.tsm_sv)
     mats = materials()
+    events = load_events(today)
     watched = set(watch)
 
     def usual_fn(days_map):
@@ -429,7 +465,9 @@ def build(args):
     rows, timing_rows, flagged = [], [], set()
     for name, e in hist.items():
         item_id = e.get("id") or id_of.get(name)
-        dm = {int(k): v for k, v in e["d"].items()}
+        dm = clean_days({int(k): v for k, v in e["d"].items()})
+        if not dm:
+            continue
         last_day = max(dm)
         if last_day < today - 3:
             continue  # not seen for days
@@ -441,6 +479,14 @@ def build(args):
         recent = [dm[d] for d in range(today - USUAL_DAYS + 1, today + 1) if d in dm]
         if len(recent) < 2 and name not in watched and not held:
             continue
+        # after a supply change, only days since it say what's usual now
+        event = events.get(name)
+        settled = True
+        if event:
+            since = [dm[d] for d in range(event[0], today + 1) if d in dm]
+            settled = len(since) >= 3
+            if settled:
+                recent = since
         usual = statistics.median(recent) if recent else now_price
         is_mat = name in mats
         follow = name in watched or held or is_mat or (sold >= MIN_SOLD_PER_DAY and usual >= MIN_PRICE)
@@ -454,12 +500,17 @@ def build(args):
         chg7 = (statistics.median(d7) / statistics.median(prev7) - 1) if d7 and prev7 else None
         vs = now_price / usual - 1 if usual else 0
         normal = realm_hist.get(item_id, {}).get("historical") if item_id else None
+        # still falling: a weak week, or today a fresh low well under the last three days
+        prev3 = [dm[d] for d in range(today - 3, today) if d in dm]
+        falling = (chg7 is not None and chg7 <= FALLING_7D) or (bool(prev3) and now_price < min(prev3) * 0.95)
         signal = ""
         if len(recent) >= 4 and (sold >= 5 or name in watched or held):
             if vs <= -0.10 and now_price <= low14 * 1.05:
-                signal = "Buy"
+                signal = "Falling" if falling else "Buy"
             elif vs >= 0.15 or (now_price >= high14 * 0.97 and vs >= 0.05):
                 signal = "Sell" if held else "High"
+        if event and not settled and signal in ("Buy", "Falling"):
+            signal = "Wait"  # its new price hasn't settled yet
         prof = timing_profile(pts, usual_fn(dm)) if pts else None
         row = {
             "item": name, "id": item_id, "now": int(now_price), "usual": int(usual),
@@ -468,6 +519,7 @@ def build(args):
             "normal": normal, "soldPerDay": sold, "held": held,
             "heldValue": int(held * now_price * 0.95) if held else 0, "signal": signal,
             "material": is_mat, "watched": name in watched, "days": len(recent),
+            "falling": falling, "note": event[1] if event else None,
             "bestTime": None, "bestPct": None, "bestDay": None, "bestDayPct": None,
         }
         wprof, weeks = weekly_profile(dm)
@@ -538,8 +590,8 @@ def build(args):
     days = list(range(today - PAGE_HISTORY_DAYS + 1, today + 1))
     hist_out = {}
     for name in page_names:
-        dm = hist[name]["d"]
-        series = [dm.get(str(d)) for d in days]
+        dm = clean_days({int(k): v for k, v in hist[name]["d"].items()})
+        series = [dm.get(d) for d in days]
         if any(v is not None for v in series):
             hist_out[name] = series
     save_json(os.path.join(args.out, "history.json"), {"days": [d * 86400 for d in days], "items": hist_out})

@@ -1,0 +1,15 @@
+{
+  "_about": "Changes to where items come from, for the market dashboard (tools/market_dashboard.py). For 14 days after an event, a listed item's usual price is taken only from days since the event (once there are 3), it gets no Buy signal until then, and its row carries the note. more = new supply (prices fall), less = supply removed (prices may rise).",
+  "events": [
+    {
+      "date": "2026-12-11",
+      "title": "Undermine Supply Crates hotfix",
+      "url": "https://www.wowhead.com/forever/news/undermine-supply-crates-now-drop-more-valuable-rewards-384201",
+      "more": ["Black Lotus", "Thorium Ore", "Large Brilliant Shard", "Arthas' Tears", "Righteous Orb", "Icecap",
+               "Sungrass", "Dreamfoil", "Dark Rune", "Blindweed", "Plaguebloom", "Ghost Mushroom",
+               "Greater Eternal Essence", "Gromsblood", "Golden Sansam", "Winterfall Firewater", "Essence of Water",
+               "Death Lotus", "Mountain Silversage"],
+      "less": ["Raw Winter Squid", "Stonescale Eel", "Devilsaur Leather", "Huge Emerald"]
+    }
+  ]
+}
