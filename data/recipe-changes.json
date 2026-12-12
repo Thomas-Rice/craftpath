@@ -1,5 +1,992 @@
 [
  {
+  "date": "2026-12-12",
+  "build": "1.60.1.71346",
+  "professions": [
+   {
+    "profession": "Engineering",
+    "before": 241,
+    "after": 241,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "SAF-T Tabs",
+      "change": "materials now Linen Cloth x1, Cerulean Dye x1"
+     },
+     {
+      "name": "SAF-T Copper Bomb",
+      "change": "materials now Copper Bar x1, Handful of Copper Bolts x1, Rough Blasting Powder x2, Linen Cloth x1, SAF-T Tabs x2"
+     },
+     {
+      "name": "Unsanctified Grenade",
+      "change": "materials now Truesilver Transformer x1, Thorium Bar x1, Dense Blasting Powder x3, Runecloth x2"
+     },
+     {
+      "name": "Stealthman 52",
+      "change": "materials now Thorium Widget x2, Illusion Dust x2, Dense Blasting Powder x2"
+     },
+     {
+      "name": "Ultralight Goblin Glider",
+      "change": "materials now Viridian Dye x2, Azerothium Bar x2, Pristine Scale x8, Thorium Bar x6"
+     },
+     {
+      "name": "Ultrasafe Rechargeable Battery",
+      "change": "materials now Sulfuric Acid x2, Pitchblende x1, Viridian Dye x1, Thorium Bar x2, Mithril Bar x1, Death Lotus x1"
+     }
+    ]
+   },
+   {
+    "profession": "Blacksmithing",
+    "before": 455,
+    "after": 455,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Prefect's Belt",
+      "change": "materials now Iron Bar x6, Heavy Grinding Stone x2, Golden Pearl x1"
+     },
+     {
+      "name": "Justicar's Gauntlet",
+      "change": "materials now Steel Bar x10, Heavy Grinding Stone x4, Sandpaper x4, Sulfuric Acid x2, Globe of Water x2"
+     },
+     {
+      "name": "Prefect's Gauntlet",
+      "change": "materials now Steel Bar x10, Heavy Grinding Stone x4, Sandpaper x4, Sulfuric Acid x2, Golden Pearl x1"
+     },
+     {
+      "name": "Warder's Gauntlet",
+      "change": "materials now Steel Bar x10, Heavy Grinding Stone x4, Sandpaper x4, Sulfuric Acid x2, Black Pearl x2"
+     },
+     {
+      "name": "Prefect's Boots",
+      "change": "materials now Steel Bar x4, Heavy Grinding Stone x4, Golden Pearl x1"
+     },
+     {
+      "name": "Justicar's Pauldrons",
+      "change": "materials now Mithril Bar x12, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Globe of Water x4, Large Glowing Shard x1"
+     },
+     {
+      "name": "Officer's Pauldrons",
+      "change": "materials now Mithril Bar x12, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Jade x8, Large Glowing Shard x1"
+     },
+     {
+      "name": "Prefect's Pauldrons",
+      "change": "materials now Mithril Bar x12, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Golden Pearl x1, Large Glowing Shard x1"
+     },
+     {
+      "name": "Sentinel's Pauldrons",
+      "change": "materials now Mithril Bar x12, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Purple Lotus x8, Large Glowing Shard x1"
+     },
+     {
+      "name": "Warder's Pauldrons",
+      "change": "materials now Mithril Bar x12, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Black Pearl x4, Large Glowing Shard x1"
+     },
+     {
+      "name": "Justicar's Wristguards",
+      "change": "materials now Thorium Bar x10, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Globe of Water x3, Large Glowing Shard x1"
+     },
+     {
+      "name": "Officer's Wristguards",
+      "change": "materials now Thorium Bar x10, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Jade x6, Large Glowing Shard x1"
+     },
+     {
+      "name": "Prefect's Wristguards",
+      "change": "materials now Thorium Bar x10, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Golden Pearl x1, Large Glowing Shard x1"
+     },
+     {
+      "name": "Sentinel's Wristguards",
+      "change": "materials now Thorium Bar x10, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Purple Lotus x6, Large Glowing Shard x1"
+     },
+     {
+      "name": "Warder's Wristguards",
+      "change": "materials now Thorium Bar x10, Solid Grinding Stone x2, Sandpaper x6, Sulfuric Acid x4, Black Pearl x3, Large Glowing Shard x1"
+     },
+     {
+      "name": "Justicar's Sabatons",
+      "change": "materials now Thorium Bar x12, Solid Grinding Stone x3, Sandpaper x4, Sulfuric Acid x4, Globe of Water x3, Pristine Leather x4"
+     },
+     {
+      "name": "Officer's Sabatons",
+      "change": "materials now Thorium Bar x12, Solid Grinding Stone x3, Sandpaper x4, Sulfuric Acid x4, Jade x6, Pristine Leather x4"
+     },
+     {
+      "name": "Prefect's Sabatons",
+      "change": "materials now Thorium Bar x12, Solid Grinding Stone x3, Sandpaper x4, Sulfuric Acid x4, Golden Pearl x1, Pristine Leather x4"
+     },
+     {
+      "name": "Sentinel's Sabatons",
+      "change": "materials now Thorium Bar x12, Solid Grinding Stone x3, Sandpaper x4, Sulfuric Acid x4, Purple Lotus x6, Pristine Leather x4"
+     },
+     {
+      "name": "Warder's Sabatons",
+      "change": "materials now Thorium Bar x12, Solid Grinding Stone x3, Sandpaper x4, Sulfuric Acid x4, Black Pearl x3, Pristine Leather x4"
+     },
+     {
+      "name": "Justicar's Waistguard",
+      "change": "materials now Thorium Bar x16, Solid Grinding Stone x4, Sandpaper x6, Sulfuric Acid x6, Globe of Water x5"
+     },
+     {
+      "name": "Officer's Waistguard",
+      "change": "materials now Thorium Bar x16, Solid Grinding Stone x4, Sandpaper x6, Sulfuric Acid x6, Jade x10"
+     },
+     {
+      "name": "Prefect's Gloves",
+      "change": "materials now Thorium Bar x8, Solid Grinding Stone x4, Golden Pearl x1"
+     },
+     {
+      "name": "Prefect's Waistguard",
+      "change": "materials now Thorium Bar x16, Solid Grinding Stone x4, Sandpaper x6, Sulfuric Acid x6, Golden Pearl x1"
+     },
+     {
+      "name": "Sentinel's Waistguard",
+      "change": "materials now Thorium Bar x16, Solid Grinding Stone x4, Sandpaper x6, Sulfuric Acid x6, Purple Lotus x10"
+     },
+     {
+      "name": "Thorium Cestus",
+      "change": "materials now Thorium Bar x12, Heavy Thorium Bar x6, Essence of Air x4, Azerothium Bar x10, Dense Grinding Stone x1"
+     },
+     {
+      "name": "Thorium Greatmace",
+      "change": "materials now Thorium Bar x18, Heavy Thorium Bar x4, Essence of Earth x4, Azerothium Bar x10, Dense Grinding Stone x2"
+     },
+     {
+      "name": "Warder's Waistguard",
+      "change": "materials now Thorium Bar x16, Solid Grinding Stone x4, Sandpaper x6, Sulfuric Acid x6, Black Pearl x5"
+     },
+     {
+      "name": "Enriched Thorium Breastplate",
+      "change": "materials now Legionite Bar x8, Heavy Thorium Bar x16, Essence of Air x4, Essence of Fire x4, Azerothium Bar x4"
+     },
+     {
+      "name": "Enriched Thorium Helm",
+      "change": "materials now Legionite Bar x6, Heavy Thorium Bar x10, Essence of Fire x6, Azerothium Bar x3"
+     },
+     {
+      "name": "Enriched Thorium Leggings",
+      "change": "materials now Legionite Bar x10, Heavy Thorium Bar x12, Essence of Air x6, Azerothium Bar x3"
+     },
+     {
+      "name": "Legionite Glaive",
+      "change": "materials now Legionite Bar x15, Heavy Thorium Bar x6, Azerothium Bar x10, Torbernite x4, Death Lotus x1"
+     }
+    ]
+   },
+   {
+    "profession": "Cooking",
+    "before": 131,
+    "after": 131,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Skywall Souffle",
+      "change": "materials now Small Egg x1, Mild Spices x1"
+     },
+     {
+      "name": "Pincer Bites",
+      "change": "materials now Crawler Claw x1, Mild Spices x1"
+     }
+    ]
+   },
+   {
+    "profession": "Alchemy",
+    "before": 177,
+    "after": 177,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Elixir of Greater Spirit",
+      "change": "materials now Arthas' Tears x2, Purple Lotus x2, Crystal Vial x1"
+     },
+     {
+      "name": "Greater Mageblood Elixir",
+      "change": "materials now Blindweed x2, Arthas' Tears x1, Crystal Vial x1"
+     },
+     {
+      "name": "Greater Cleric's Elixir",
+      "change": "materials now Arthas' Tears x2, Purple Lotus x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Greater Fortitude",
+      "change": "materials now Sungrass x3, Crystal Vial x1"
+     },
+     {
+      "name": "Distilled Firewater",
+      "change": "materials now Wintersbite x4, Gromsblood x1, Leaded Vial x1"
+     },
+     {
+      "name": "Elixir of Shadow Power",
+      "change": "materials now Ghost Mushroom x2, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of the Phalanx",
+      "change": "materials now Golden Sansam x2, Sungrass x2, Crystal Vial x1"
+     },
+     {
+      "name": "Mighty Rage Potion",
+      "change": "materials now Gromsblood x2, Crystal Vial x1"
+     },
+     {
+      "name": "Superior Mana Potion",
+      "change": "materials now Sungrass x1, Blindweed x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Cunning",
+      "change": "materials now Dreamfoil x3, Gromsblood x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Ferocity",
+      "change": "materials now Gromsblood x2, Ghost Mushroom x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Sages",
+      "change": "materials now Dreamfoil x3, Golden Sansam x2, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of the Whale",
+      "change": "materials now Dreamfoil x2, Gromsblood x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of the Owl",
+      "change": "materials now Dreamfoil x3, Mountain Silversage x2, Crystal Vial x1"
+     },
+     {
+      "name": "Major Mender's Potion",
+      "change": "materials now Dreamfoil x2, Sungrass x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Nature Power",
+      "change": "materials now Golden Sansam x3, Sungrass x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of Wicked Regeneration",
+      "change": "materials now Golden Sansam x3, Dreamfoil x1, Crystal Vial x1"
+     },
+     {
+      "name": "Greater Arcane Elixir",
+      "change": "materials now Dreamfoil x2, Mountain Silversage x1, Crystal Vial x1"
+     },
+     {
+      "name": "Major Spellblasting Potion",
+      "change": "materials now Dreamfoil x2, Mountain Silversage x1, Crystal Vial x1"
+     },
+     {
+      "name": "Major Frenzy Potion",
+      "change": "materials now Plaguebloom x2, Blindweed x2, Crystal Vial x1"
+     },
+     {
+      "name": "Major Mana Potion",
+      "change": "materials now Dreamfoil x2, Icecap x1, Crystal Vial x1"
+     },
+     {
+      "name": "Elixir of the Grizzly",
+      "change": "materials now Gromsblood x2, Blindweed x1, Crystal Vial x1"
+     },
+     {
+      "name": "Flask of Chromatic Resistance",
+      "change": "materials now Icecap x20, Mountain Silversage x6, Black Lotus x1, Crystal Vial x1"
+     },
+     {
+      "name": "Flask of Distilled Wisdom",
+      "change": "materials now Dreamfoil x20, Icecap x6, Black Lotus x1, Crystal Vial x1"
+     },
+     {
+      "name": "Flask of Supreme Power",
+      "change": "materials now Dreamfoil x20, Mountain Silversage x6, Black Lotus x1, Crystal Vial x1"
+     },
+     {
+      "name": "Flask of the Titans",
+      "change": "materials now Gromsblood x20, Stonescale Oil x6, Black Lotus x1, Crystal Vial x1"
+     }
+    ]
+   },
+   {
+    "profession": "Tailoring",
+    "before": 428,
+    "after": 428,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Novice Ardent's Sash",
+      "change": "materials now Bolt of Linen Cloth x8, Fine Thread x2, Minor Healing Potion x2"
+     },
+     {
+      "name": "Filigreed Flame Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Fire Oil x2"
+     },
+     {
+      "name": "Filigreed Pearly Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Small Lustrous Pearl x2"
+     },
+     {
+      "name": "Filigreed Pristine Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Pristine Leather x2"
+     },
+     {
+      "name": "Filigreed Shadow Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Shadowgem x2"
+     },
+     {
+      "name": "Filigreed Shining Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Pyrite x2"
+     },
+     {
+      "name": "Filigreed Silky Gown",
+      "change": "materials now Bolt of Woolen Cloth x8, Fine Thread x4, Cerulean Dye x1, Spider's Silk x2"
+     },
+     {
+      "name": "Flame Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Fire Oil x2"
+     },
+     {
+      "name": "Pearly Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Small Lustrous Pearl x2"
+     },
+     {
+      "name": "Pristine Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Pristine Leather x2"
+     },
+     {
+      "name": "Shadow Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Shadowgem x2"
+     },
+     {
+      "name": "Shining Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Pyrite x2"
+     },
+     {
+      "name": "Silky Gloves",
+      "change": "materials now Bolt of Woolen Cloth x6, Fine Thread x4, Cerulean Dye x2, Spider's Silk x2"
+     },
+     {
+      "name": "Flame Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Fire Oil x3"
+     },
+     {
+      "name": "Pearly Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Small Lustrous Pearl x3"
+     },
+     {
+      "name": "Pristine Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Pristine Leather x3"
+     },
+     {
+      "name": "Shadow Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Shadowgem x3"
+     },
+     {
+      "name": "Shining Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Pyrite x3"
+     },
+     {
+      "name": "Silky Sash",
+      "change": "materials now Bolt of Silk Cloth x4, Fine Thread x4, Cerulean Dye x2, Spider's Silk x3"
+     },
+     {
+      "name": "Filigreed Flame Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Fire Oil x4"
+     },
+     {
+      "name": "Filigreed Pearly Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Small Lustrous Pearl x4"
+     },
+     {
+      "name": "Filigreed Pristine Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Pristine Leather x4"
+     },
+     {
+      "name": "Filigreed Shadow Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Shadowgem x4"
+     },
+     {
+      "name": "Filigreed Shining Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Pyrite x4"
+     },
+     {
+      "name": "Filigreed Silky Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Spider's Silk x4"
+     },
+     {
+      "name": "Flame Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Fire Oil x4, Silver Bar x1"
+     },
+     {
+      "name": "Pearly Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Small Lustrous Pearl x4, Silver Bar x1"
+     },
+     {
+      "name": "Pristine Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Pristine Leather x4, Silver Bar x1"
+     },
+     {
+      "name": "Shadow Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Shadowgem x4, Silver Bar x1"
+     },
+     {
+      "name": "Shining Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Pyrite x4, Silver Bar x1"
+     },
+     {
+      "name": "Silky Circlet",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x2, Spider's Silk x4, Silver Bar x1"
+     },
+     {
+      "name": "Flame Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Fire Oil x6, Silver Bar x2"
+     },
+     {
+      "name": "Pearly Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Small Lustrous Pearl x6, Silver Bar x2"
+     },
+     {
+      "name": "Pristine Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Pristine Leather x6, Silver Bar x2"
+     },
+     {
+      "name": "Shadow Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Shadowgem x6, Silver Bar x2"
+     },
+     {
+      "name": "Shining Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Pyrite x6, Silver Bar x2"
+     },
+     {
+      "name": "Silky Gown",
+      "change": "materials now Bolt of Silk Cloth x6, Silken Thread x2, Cerulean Dye x4, Spider's Silk x6, Silver Bar x2"
+     },
+     {
+      "name": "Filigreed Flame Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Fire Oil x6"
+     },
+     {
+      "name": "Filigreed Pearly Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Small Lustrous Pearl x6"
+     },
+     {
+      "name": "Filigreed Pristine Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Pristine Leather x6"
+     },
+     {
+      "name": "Filigreed Shadow Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Shadowgem x6"
+     },
+     {
+      "name": "Filigreed Shining Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Pyrite x6"
+     },
+     {
+      "name": "Filigreed Silky Circlet",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x4, Cerulean Dye x1, Spider's Silk x6"
+     },
+     {
+      "name": "Flame Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Fire Oil x8, Silver Bar x2"
+     },
+     {
+      "name": "Pearly Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Small Lustrous Pearl x8, Silver Bar x2"
+     },
+     {
+      "name": "Pristine Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Pristine Leather x8, Silver Bar x2"
+     },
+     {
+      "name": "Shadow Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Shadowgem x8, Silver Bar x2"
+     },
+     {
+      "name": "Shining Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Pyrite x8, Silver Bar x2"
+     },
+     {
+      "name": "Silky Leggings",
+      "change": "materials now Bolt of Silk Cloth x8, Fine Thread x3, Cerulean Dye x4, Spider's Silk x8, Silver Bar x2"
+     },
+     {
+      "name": "Black Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x1, Cerulean Dye x1, Black Pearl x2"
+     },
+     {
+      "name": "Fiery Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Heart of Fire x2"
+     },
+     {
+      "name": "Frothing Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x1, Cerulean Dye x1, Globe of Water x1"
+     },
+     {
+      "name": "Gilded Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x1, Cerulean Dye x1, Gold Bar x1"
+     },
+     {
+      "name": "Golden Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x1, Cerulean Dye x1, Golden Pearl x1"
+     },
+     {
+      "name": "Radiant Slippers",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x1, Cerulean Dye x1, Large Radiant Shard x1"
+     },
+     {
+      "name": "Black Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Black Pearl x2"
+     },
+     {
+      "name": "Fiery Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Heart of Fire x2"
+     },
+     {
+      "name": "Frothing Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Globe of Water x2"
+     },
+     {
+      "name": "Gilded Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Gold Bar x4"
+     },
+     {
+      "name": "Golden Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Golden Pearl x1"
+     },
+     {
+      "name": "Radiant Handwraps",
+      "change": "materials now Bolt of Mageweave x6, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x1, Large Radiant Shard x2"
+     },
+     {
+      "name": "Black Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Black Pearl x6"
+     },
+     {
+      "name": "Fiery Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Heart of Fire x6"
+     },
+     {
+      "name": "Frothing Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Globe of Water x6"
+     },
+     {
+      "name": "Gilded Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Gold Bar x6"
+     },
+     {
+      "name": "Golden Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Golden Pearl x1"
+     },
+     {
+      "name": "Mageweave Reagent Bag",
+      "change": "materials now Bolt of Mageweave x2, Heavy Silken Thread x2, Magenta Dye x1, Cerulean Dye x1"
+     },
+     {
+      "name": "Radiant Cord",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x4, Magenta Dye x3, Cerulean Dye x2, Large Radiant Shard x2"
+     },
+     {
+      "name": "Netherflame Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Heart of Fire x4"
+     },
+     {
+      "name": "Netherfroth Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Globe of Water x4"
+     },
+     {
+      "name": "Nethergeld Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Gold Bar x4"
+     },
+     {
+      "name": "Netherlight Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Large Radiant Shard x2"
+     },
+     {
+      "name": "Netherpearl Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Black Pearl x4"
+     },
+     {
+      "name": "Nethershine Shoulders",
+      "change": "materials now Bolt of Mageweave x8, Heavy Silken Thread x3, Magenta Dye x2, Cerulean Dye x2, Golden Pearl x1"
+     },
+     {
+      "name": "Netherflame Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Heart of Fire x6"
+     },
+     {
+      "name": "Netherfroth Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Globe of Water x6"
+     },
+     {
+      "name": "Nethergeld Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Gold Bar x6"
+     },
+     {
+      "name": "Netherlight Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Large Radiant Shard x2"
+     },
+     {
+      "name": "Netherpearl Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Black Pearl x6"
+     },
+     {
+      "name": "Nethershine Cuffs",
+      "change": "materials now Bolt of Mageweave x10, Heavy Silken Thread x3, Magenta Dye x4, Cerulean Dye x2, Golden Pearl x1"
+     },
+     {
+      "name": "Black Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Black Pearl x6"
+     },
+     {
+      "name": "Fiery Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Heart of Fire x6"
+     },
+     {
+      "name": "Frothing Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Globe of Water x6"
+     },
+     {
+      "name": "Gilded Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Gold Bar x6"
+     },
+     {
+      "name": "Golden Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Golden Pearl x2"
+     },
+     {
+      "name": "Radiant Waistcord",
+      "change": "materials now Bolt of Runecloth x4, Heavy Silken Thread x4, Magenta Dye x4, Cerulean Dye x4, Large Radiant Shard x2"
+     },
+     {
+      "name": "Runecloth Bag",
+      "change": "materials now Bolt of Runecloth x5, Rugged Leather x2, Rune Thread x1"
+     },
+     {
+      "name": "Runecloth Reagent Bag",
+      "change": "materials now Bolt of Runecloth x4, Rugged Leather x2, Rune Thread x1, Viridian Dye x1"
+     },
+     {
+      "name": "Black Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Black Pearl x4"
+     },
+     {
+      "name": "Black Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Black Pearl x6, Pristine Leather x4"
+     },
+     {
+      "name": "Fiery Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Heart of Fire x4"
+     },
+     {
+      "name": "Fiery Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Heart of Fire x6, Pristine Leather x4"
+     },
+     {
+      "name": "Frothing Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Globe of Water x2"
+     },
+     {
+      "name": "Frothing Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Globe of Water x6, Pristine Leather x4"
+     },
+     {
+      "name": "Gilded Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Gold Bar x2"
+     },
+     {
+      "name": "Gilded Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Gold Bar x6, Pristine Leather x4"
+     },
+     {
+      "name": "Golden Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Golden Pearl x1"
+     },
+     {
+      "name": "Golden Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Golden Pearl x2, Pristine Leather x4"
+     },
+     {
+      "name": "Radiant Gloves",
+      "change": "materials now Bolt of Runecloth x8, Heavy Silken Thread x4, Magenta Dye x2, Cerulean Dye x2, Large Radiant Shard x1"
+     },
+     {
+      "name": "Radiant Sandals",
+      "change": "materials now Bolt of Runecloth x6, Heavy Silken Thread x4, Magenta Dye x6, Cerulean Dye x4, Large Radiant Shard x2, Pristine Leather x4"
+     },
+     {
+      "name": "Bottomless Reagent Bag",
+      "change": "materials now Bolt of Runecloth x8, Mooncloth x4, Large Brilliant Shard x2, Pristine Leather x5, Rune Thread x2, Pristine Hide x5, Pristine Scale x5"
+     }
+    ]
+   },
+   {
+    "profession": "Leatherworking",
+    "before": 526,
+    "after": 526,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Stormrider's Leather Gloves",
+      "change": "materials now Light Leather x12, Cured Light Hide x3, Pristine Leather x2, Fine Thread x1, Cerulean Dye x1"
+     },
+     {
+      "name": "Totemic Leather Gloves",
+      "change": "materials now Light Leather x12, Cured Light Hide x3, Pristine Leather x2, Fine Thread x1, Sulfuric Acid x1"
+     },
+     {
+      "name": "Stormrider's Leather Boots",
+      "change": "materials now Light Leather x14, Cured Light Hide x4, Pristine Leather x3, Fine Thread x1, Cerulean Dye x1"
+     },
+     {
+      "name": "Totemic Leather Boots",
+      "change": "materials now Light Leather x14, Cured Light Hide x4, Pristine Leather x3, Fine Thread x1, Sulfuric Acid x2"
+     },
+     {
+      "name": "Stormrider's Leather Hood",
+      "change": "materials now Medium Leather x8, Cured Medium Hide x2, Pristine Leather x4, Fine Thread x2, Cerulean Dye x1"
+     },
+     {
+      "name": "Stormrider's Leather Pants",
+      "change": "materials now Medium Leather x8, Cured Light Hide x4, Cerulean Dye x1"
+     },
+     {
+      "name": "Totemic Leather Hood",
+      "change": "materials now Medium Leather x8, Cured Medium Hide x2, Pristine Leather x4, Fine Thread x2, Sulfuric Acid x2"
+     },
+     {
+      "name": "Stormrider's Leather Tunic",
+      "change": "materials now Medium Leather x10, Cured Medium Hide x3, Pristine Leather x6, Fine Thread x3, Cerulean Dye x1"
+     },
+     {
+      "name": "Totemic Leather Tunic",
+      "change": "materials now Medium Leather x10, Cured Medium Hide x3, Pristine Leather x6, Fine Thread x3, Sulfuric Acid x3"
+     },
+     {
+      "name": "Stormrider's Leather Helm",
+      "change": "materials now Medium Leather x12, Cured Medium Hide x2, Cerulean Dye x1"
+     },
+     {
+      "name": "Stormrider's Leather Kilt",
+      "change": "materials now Medium Leather x12, Cured Medium Hide x4, Pristine Leather x8, Fine Thread x3, Cerulean Dye x1"
+     },
+     {
+      "name": "Totemic Leather Leggings",
+      "change": "materials now Medium Leather x12, Cured Medium Hide x4, Pristine Leather x8, Fine Thread x3, Sulfuric Acid x4"
+     },
+     {
+      "name": "Skycaller's Leather Gloves",
+      "change": "materials now Heavy Leather x16, Cured Heavy Hide x2, Pristine Hide x2, Silken Thread x2, Elemental Water x1, Pristine Leather x1"
+     },
+     {
+      "name": "Stalker's Leather Gloves",
+      "change": "materials now Heavy Leather x16, Cured Heavy Hide x2, Pristine Hide x2, Silken Thread x2, Elemental Air x1, Pristine Leather x1"
+     },
+     {
+      "name": "Warden's Leather Gloves",
+      "change": "materials now Heavy Leather x16, Cured Heavy Hide x2, Pristine Hide x2, Silken Thread x2, Elemental Earth x1, Pristine Leather x1"
+     },
+     {
+      "name": "Skycaller's Leather Shoulders",
+      "change": "materials now Thick Leather x10, Cured Heavy Hide x3, Pristine Hide x4, Silken Thread x2, Elemental Water x1, Pristine Leather x2"
+     },
+     {
+      "name": "Skycaller's Mail Shoulders",
+      "change": "materials now Thick Leather x10, Cured Heavy Hide x3, Pristine Hide x4, Silken Thread x2, Elemental Water x1, Pristine Leather x2"
+     },
+     {
+      "name": "Stalker's Mail Shoulders",
+      "change": "materials now Thick Leather x10, Cured Heavy Hide x3, Pristine Hide x4, Silken Thread x2, Elemental Air x1, Pristine Leather x2"
+     },
+     {
+      "name": "Warden's Leather Shoulders",
+      "change": "materials now Thick Leather x10, Cured Heavy Hide x3, Pristine Hide x4, Silken Thread x2, Elemental Earth x1, Pristine Leather x2"
+     },
+     {
+      "name": "Skycaller's Leather Bracers",
+      "change": "materials now Thick Leather x12, Cured Heavy Hide x4, Pristine Hide x6, Heavy Silken Thread x2, Elemental Water x2, Pristine Leather x3"
+     },
+     {
+      "name": "Skycaller's Mail Bracers",
+      "change": "materials now Thick Leather x12, Cured Heavy Hide x4, Pristine Hide x6, Heavy Silken Thread x2, Elemental Water x1, Pristine Leather x3"
+     },
+     {
+      "name": "Stalker's Mail Bracers",
+      "change": "materials now Thick Leather x12, Cured Heavy Hide x4, Pristine Hide x6, Heavy Silken Thread x2, Elemental Air x1, Pristine Leather x3"
+     },
+     {
+      "name": "Warden's Leather Bracers",
+      "change": "materials now Thick Leather x12, Cured Heavy Hide x4, Pristine Hide x6, Heavy Silken Thread x2, Elemental Earth x2, Pristine Leather x3"
+     },
+     {
+      "name": "Skycaller's Leather Boots",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Pristine Hide x8, Heavy Silken Thread x2, Elemental Water x2, Pristine Leather x4"
+     },
+     {
+      "name": "Skycaller's Mail Sabatons",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Pristine Hide x8, Heavy Silken Thread x2, Elemental Water x2, Pristine Leather x4"
+     },
+     {
+      "name": "Stalker's Mail Sabatons",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Pristine Hide x8, Heavy Silken Thread x2, Elemental Air x2, Pristine Leather x4"
+     },
+     {
+      "name": "Warden's Leather Boots",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Pristine Hide x8, Heavy Silken Thread x2, Elemental Earth x2, Pristine Leather x4"
+     },
+     {
+      "name": "Skycaller's Leather Gauntlets",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Elemental Water x2"
+     },
+     {
+      "name": "Skycaller's Leather Waistguard",
+      "change": "materials now Rugged Leather x12, Cured Thick Hide x4, Pristine Hide x10, Heavy Silken Thread x2, Elemental Water x3, Pristine Leather x5"
+     },
+     {
+      "name": "Skycaller's Mail Belt",
+      "change": "materials now Rugged Leather x12, Cured Thick Hide x4, Pristine Hide x10, Heavy Silken Thread x2, Elemental Water x3, Pristine Leather x5"
+     },
+     {
+      "name": "Skycaller's Mail Gauntlets",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Elemental Water x2"
+     },
+     {
+      "name": "Stalker's Mail Belt",
+      "change": "materials now Rugged Leather x12, Cured Thick Hide x4, Pristine Hide x10, Heavy Silken Thread x2, Elemental Air x3, Pristine Leather x5"
+     },
+     {
+      "name": "Stalker's Mail Gauntlets",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Elemental Air x2"
+     },
+     {
+      "name": "Warden's Leather Gauntlets",
+      "change": "materials now Thick Leather x16, Cured Thick Hide x2, Elemental Earth x2"
+     },
+     {
+      "name": "Warden's Leather Waistguard",
+      "change": "materials now Rugged Leather x12, Cured Thick Hide x4, Pristine Hide x10, Heavy Silken Thread x2, Elemental Earth x3, Pristine Leather x5"
+     }
+    ]
+   },
+   {
+    "profession": "Enchanting",
+    "before": 233,
+    "after": 233,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Enchant Weapon - Revelation",
+      "change": "materials now Soul Dust x8, Large Glimmering Shard x6, Greater Astral Essence x2, Cerulean Dye x2, Sulfuric Acid x4"
+     },
+     {
+      "name": "Enchant Necklace - Agility",
+      "change": "materials now Greater Nether Essence x2, Large Radiant Shard x2, Dream Dust x6, Sulfuric Acid x4, Magenta Dye x2"
+     },
+     {
+      "name": "Enchant Necklace - Deflection",
+      "change": "materials now Greater Nether Essence x8, Large Radiant Shard x2, Dream Dust x2, Cerulean Dye x2, Magenta Dye x2"
+     },
+     {
+      "name": "Enchant Necklace - Healing Power",
+      "change": "materials now Greater Nether Essence x3, Large Radiant Shard x2, Dream Dust x4, Pyrite x4, Rosecap x4"
+     },
+     {
+      "name": "Enchant Necklace - Spell Power",
+      "change": "materials now Greater Nether Essence x5, Large Radiant Shard x2, Dream Dust x8, Cerulean Dye x2, Magenta Dye x2"
+     },
+     {
+      "name": "Enchant Necklace - Strength",
+      "change": "materials now Greater Nether Essence x4, Large Radiant Shard x2, Dream Dust x10, Sulfuric Acid x4, Bauxite x4"
+     },
+     {
+      "name": "Libram of Invocation",
+      "change": "materials now Large Radiant Shard x2, Greater Nether Essence x3, Dream Dust x4, Magenta Dye x2, Cerulean Dye x1, Scroll of Strength II x4"
+     },
+     {
+      "name": "Totem of Ancestral Protection",
+      "change": "materials now Large Radiant Shard x2, Greater Nether Essence x2, Dream Dust x2, Sandpaper x4, Sulfuric Acid x2, Star Wood x2"
+     },
+     {
+      "name": "Dreamstaff",
+      "change": "materials now Large Radiant Shard x4, Small Radiant Shard x2, Star Wood x4, Greater Nether Essence x6, Dream Dust x8, Cerulean Dye x2, Magenta Dye x2"
+     },
+     {
+      "name": "Radiant Staff",
+      "change": "materials now Large Radiant Shard x4, Small Radiant Shard x2, Star Wood x4, Greater Nether Essence x4, Dream Dust x6, Cerulean Dye x2, Magenta Dye x2"
+     },
+     {
+      "name": "Truesilver Conduit",
+      "change": "materials now Large Radiant Shard x3, Small Radiant Shard x2, Star Wood x2, Greater Nether Essence x2, Dream Dust x3, Cerulean Dye x1, Magenta Dye x2"
+     },
+     {
+      "name": "Enchant 2H Weapon - Mighty Spell Power",
+      "change": "materials now Fel Crystal x2, Greater Eternal Essence x6, Essence of Earth x4, Essence of Undeath x4, Nexus Crystal x2, Torbernite x2"
+     },
+     {
+      "name": "Enchant Gloves - Arcane Power",
+      "change": "materials now Nexus Crystal x2, Large Brilliant Shard x5, Skin of Shadow x1"
+     },
+     {
+      "name": "Enchant Gloves - Holy Power",
+      "change": "materials now Nexus Crystal x2, Large Brilliant Shard x5, Stratholme Holy Water x2, Frayed Abomination Stitching x1"
+     },
+     {
+      "name": "Enchant Gloves - Superior Strength",
+      "change": "materials now Nexus Crystal x4, Greater Eternal Essence x8, Essence of Earth x2"
+     },
+     {
+      "name": "Idol of the Dream",
+      "change": "materials now Large Brilliant Shard x2, Greater Eternal Essence x4, Illusion Dust x6, Viridian Dye x4, Magenta Dye x2, Cerulean Dye x2, Star Wood x4"
+     },
+     {
+      "name": "Libram of Holy Alacrity",
+      "change": "materials now Large Brilliant Shard x4, Greater Eternal Essence x3, Illusion Dust x4, Viridian Dye x4, Magenta Dye x2, Cerulean Dye x2, Scroll of Intellect IV x4"
+     },
+     {
+      "name": "Totem of Thunder",
+      "change": "materials now Large Brilliant Shard x1, Greater Eternal Essence x8, Illusion Dust x10, Viridian Dye x4, Magenta Dye x2, Cerulean Dye x2, Star Wood x4"
+     }
+    ]
+   },
+   {
+    "profession": "Vendor prices",
+    "kind": "items",
+    "before": 5,
+    "after": 5,
+    "minor": 0,
+    "added": [],
+    "removed": [],
+    "changed": [
+     {
+      "name": "Bottled Screams",
+      "change": "vendors pay 50s (was 2g 50s)"
+     },
+     {
+      "name": "Essence of Anarchy",
+      "change": "vendors pay 50s (was 2g 50s)"
+     },
+     {
+      "name": "Felblood Soul Bag",
+      "change": "vendors pay 50s (was 8g)"
+     },
+     {
+      "name": "Lich's Index Finger",
+      "change": "vendors pay 50s (was 2g 50s)"
+     },
+     {
+      "name": "Maker's Spark",
+      "change": "vendors pay 50s (was 2g 50s)"
+     }
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-11-25",
   "build": "1.60.1.71091",
   "professions": [
