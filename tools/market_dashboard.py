@@ -20,6 +20,8 @@ Writes, for the dashboard:
   intraday.json  {items: {name: [[unix hour, price], ...]}} for watched, held and flagged items
   trades.json    {rows, meta}: per item you bought on the auction house, what you paid, what you
                  sold for, profit on the ones sold (first in, first out) and what's still unsold
+  plan.json      {rows, meta}: what to do today (sell, buy, list, your positions, avoid), one row
+                 per action with the reason, and a one-line headline in meta
 
 Usage:
   market_dashboard.py --cp CraftPath.lua --tsm-app AppData.lua --tsm-sv TradeSkillMaster.lua
@@ -150,6 +152,42 @@ def read_tsm_ledger(path):
     return out
 
 
+def read_prophet_ledger(path, id_of):
+    """Prophet's auction buys and sales (it records any auction purchase and every sale mail),
+    in read_tsm_ledger's form. Sales with an unknown quantity (qx) are left out."""
+    if not path or not os.path.exists(path):
+        return []
+    from lupa.lua51 import lua_type
+    try:
+        _, db = lua_table(path, "ProphetDB")
+        events = to_py(lua_type, db["ledger"]["events"]) if db and db["ledger"] and db["ledger"]["events"] else []
+    except Exception:  # noqa: BLE001 - a half-written file shouldn't stop the dashboard
+        return []
+    if isinstance(events, dict):
+        events = [events[k] for k in sorted(events, key=int)]
+    out = []
+    for e in events:
+        if not isinstance(e, dict) or e.get("k") not in ("buy", "sell") or e.get("qx"):
+            continue
+        item, q, gold = id_of.get(e.get("n")), e.get("q") or 0, e.get("g") or 0
+        if item and q > 0 and gold:
+            out.append((int(e["t"]), e["k"], int(item), int(q), abs(gold) / q))
+    return out
+
+
+def merge_ledgers(primary, extra):
+    """TSM's records plus Prophet's, without counting a trade twice: an extra record matching a
+    primary one (same kind, item and quantity, within 15 minutes, price within 3%) is dropped."""
+    out = list(primary)
+    for rec in extra:
+        t, kind, item, q, price = rec
+        if not any(k == kind and i == item and n == q and abs(tt - t) <= 900 and abs(p - price) <= 0.03 * max(p, price, 1)
+                   for tt, k, i, n, p in primary):
+            out.append(rec)
+    out.sort()
+    return out
+
+
 def trades(ledger, name_of, held_of, price_of, since):
     """Per item bought on the auction house: bought/sold since `since`, profit on sales matched
     first in, first out against earlier buys, and unsold copies (capped at what you hold)."""
@@ -210,6 +248,119 @@ def trades(ledger, name_of, held_of, price_of, since):
         })
     rows.sort(key=lambda r: -r["last"])
     return rows
+
+
+def g(copper):
+    """Copper as the game shows it: 1.25g, 34s, 7c."""
+    if copper is None:
+        return "?"
+    copper = int(round(copper))
+    if copper >= 10000:
+        return "%.2fg" % (copper / 10000)
+    if copper >= 100:
+        return "%ds" % (copper // 100)
+    return "%dc" % copper
+
+
+def pc(v):
+    return "%+d%%" % round(v * 100)
+
+
+def pct(v):
+    """A size without its sign, for 'x% above' and 'x% under'."""
+    return "%d%%" % abs(round(v * 100))
+
+
+RECIPE_RE = re.compile(r"^(Recipe|Pattern|Formula|Schematic|Plans|Manual|Design):")
+
+
+def daily_plan(rows, trade_rows, weekday, watched):
+    """Today's actions, most useful first in each group. weekday is 'Mon'...'Sun' (local)."""
+    plan = []
+
+    def add(group, r, action, why):
+        plan.append({"group": group, "order": len([p for p in plan if p["group"] == group]),
+                     "item": r["item"], "action": action, "why": why, "now": r.get("now")})
+
+    by = {r["item"]: r for r in rows}
+    # worth the trouble: 300+ sell a day across the region, usually 50s or more each
+    busy = [r for r in rows if r["soldPerDay"] >= 300 and r["usual"] >= 5000 and not RECIPE_RE.match(r["item"])]
+
+    # 1. Sell: things you hold that are well above their usual price, biggest value first
+    sells = sorted([r for r in rows if r["held"] and r["signal"] == "Sell" and r["heldValue"] >= 10000],
+                   key=lambda r: -r["heldValue"])
+    for r in sells[:6]:
+        add("Sell", r, "Sell %d at about %s" % (r["held"], g(r["now"])),
+            "%s above its usual %s; worth about %s after the cut." % (pct(r["vsUsual"]), g(r["usual"]), g(r["heldValue"])))
+    # ... and things you hold whose usual dearest day is today
+    sold = {r["item"] for r in sells[:6]}
+    for r in sorted([r for r in rows if r["held"] and r["item"] not in sold and r.get("dearDay") == weekday
+                     and (r.get("seen") or 0) >= 2 and r["heldValue"] >= 10000 and not r.get("note")
+                     and r["vsUsual"] >= 0], key=lambda r: -r["heldValue"])[:4]:
+        add("List today", r, "List %d today" % r["held"],
+            "%s is usually its dearest day (%s on the week, seen %d weeks); now %s." % (
+                weekday, pc(r["dearPct"]), r["seen"], g(r["now"])))
+
+    # 2. Buy: real discounts that have stopped falling, on markets busy enough to sell back into
+    buys = sorted([r for r in busy if r["signal"] == "Buy"], key=lambda r: r["vsUsual"])[:5]
+    for r in buys:
+        dear = (" Usually dearest on %s." % r["dearDay"]) if r.get("dearDay") and (r.get("seen") or 0) >= 2 else ""
+        add("Buy", r, "Buy at %s or less" % g(r["now"]),
+            "%s under its usual %s, at its two-week low and no longer falling; about %s sell a day.%s" % (
+                pct(r["vsUsual"]), g(r["usual"]), "{:,}".format(int(r["soldPerDay"])), dear))
+    # ... and weekly flips whose cheap day is today
+    bought = {r["item"] for r in buys}
+    flips = [r for r in busy if r["item"] not in bought and r.get("cheapDay") == weekday and (r.get("seen") or 0) >= 2
+             and 0.15 <= (r.get("flipGain") or 0) <= 1.5 and not r.get("falling") and not r.get("note")
+             and r["signal"] not in ("High", "Sell")]
+    for r in sorted(flips, key=lambda r: -r["flipGain"])[:4]:
+        add("Buy", r, "Buy today, list on %s" % r["dearDay"],
+            "%s is usually its cheapest day and %s its dearest: about %s after the cut (seen %d weeks). Now %s." % (
+                weekday, r["dearDay"], pc(r["flipGain"]), r["seen"], g(r["now"])))
+
+    # 3. Your positions: things you bought that you still hold
+    for t in sorted([t for t in trade_rows if t["unsold"] and t["bought"] and t["unsoldEach"]
+                     and not RECIPE_RE.match(t["item"])  # recipes are bought to learn, not to resell
+                     and t["unsold"] * t["unsoldEach"] >= 10000], key=lambda t: -t["unsold"] * t["unsoldEach"])[:8]:
+        r = by.get(t["item"], {"item": t["item"], "now": t["now"]})
+        paid, now_p = t["unsoldEach"], t["now"]
+        even = paid / 0.95
+        if now_p is None:
+            continue
+        if now_p >= even * 1.05:
+            action, why = "Sell", "Now %s; you paid %s each, so selling makes about %s on %d." % (
+                g(now_p), g(paid), g(t["unsoldGain"]), t["unsold"])
+        elif r.get("dearDay") == weekday and (r.get("seen") or 0) >= 2 and now_p >= even:
+            action, why = "List today", "Usually dearest today; now %s against %s paid." % (g(now_p), g(paid))
+        else:
+            action = "Hold"
+            why = "Now %s; you paid %s each. Break-even after the cut is %s." % (g(now_p), g(paid), g(even))
+            if r.get("dearDay") and (r.get("seen") or 0) >= 2:
+                why += " Usually dearest on %s." % r["dearDay"]
+        add("Your positions", r, "%s %d" % (action, t["unsold"]), why)
+
+    # 4. Avoid: watched items that are dear, still falling or waiting for a new price
+    for r in [by[n] for n in sorted(watched) if n in by]:
+        if r["signal"] == "High":
+            add("Avoid", r, "Don't buy", "%s above its usual %s." % (pct(r["vsUsual"]), g(r["usual"])))
+        elif r["signal"] == "Falling":
+            add("Avoid", r, "Not yet", "Cheap (%s under usual) but still falling: wait for it to stop making new lows."
+                % pct(r["vsUsual"]))
+        elif r["signal"] == "Wait":
+            add("Avoid", r, "Wait", "Its supply just changed (%s): its new price hasn't settled." % (r.get("note") or ""))
+
+    moves = [r["chg1d"] for r in busy if r.get("chg1d") is not None]
+    mood = statistics.median(moves) if moves else 0
+    trend = "flat" if abs(mood) < 0.02 else ("up %d%%" % round(mood * 100) if mood > 0 else "down %d%%" % round(-mood * 100))
+    n = lambda k: len([p for p in plan if p["group"] == k])
+    parts = []
+    if n("Sell") + n("List today"):
+        parts.append("%d to sell or list" % (n("Sell") + n("List today")))
+    if n("Buy"):
+        parts.append("%d to buy" % n("Buy"))
+    headline = "%s: %s. The market is %s since yesterday." % (
+        weekday, ", ".join(parts) if parts else "nothing worth doing today", trend)
+    return plan, headline
 
 
 def materials():
@@ -610,17 +761,29 @@ def build(args):
             return now_of[name]
         dm = hist.get(name, {}).get("d") or {}
         return dm[max(dm, key=int)] if dm else None
-    trade_rows = trades(read_tsm_ledger(args.tsm_sv), name_of,
+    id_of = {v: k for k, v in name_of.items()}
+    ledger = merge_ledgers(read_tsm_ledger(args.tsm_sv), read_prophet_ledger(args.prophet, id_of))
+    trade_rows = trades(ledger, name_of,
                         lambda i: holdings.get(i, {}).get("total", 0), price_now, now - 90 * 86400)
     save_json(os.path.join(args.out, "trades.json"), {"rows": trade_rows, "meta": [
-        {"label": "Inputs", "value": "TSM's auction buys and sales (TradeSkillMaster.lua), last 90 days; "
+        {"label": "Inputs", "value": "TSM's auction buys and sales (TradeSkillMaster.lua) and Prophet's (Prophet.lua), "
+                                    "last 90 days; "
                                     "holdings from TSM; prices now from the market rows"},
         {"label": "Built", "value": stamp},
         {"label": "Profit", "value": "each sale against the oldest copies bought before it (first in, first out); "
                                      "sale money is after the 5% cut; copper"}]})
+    weekday = time.strftime("%a", time.localtime(now))
+    plan, headline = daily_plan(rows, trade_rows, weekday, watched)
+    save_json(os.path.join(args.out, "plan.json"), {"rows": plan, "meta": [
+        {"label": "Headline", "value": headline},
+        {"label": "Built", "value": stamp},
+        {"label": "Rules", "value": "Sell: held, Sell signal, worth 50s+. List today: held, usually dearest today. "
+                                    "Buy: Buy signals on busy markets, or weekly flips whose cheap day is today. "
+                                    "Your positions: what you bought and still hold. Avoid: watched items that are "
+                                    "dear, falling or waiting for a new price."}]})
     print(json.dumps({"rows": len(rows), "timingRows": len(timing_rows), "historyItems": len(hist_out),
                       "intradayItems": len(intra_out), "stateItems": len(hist), "built": stamp,
-                      "trades": len(trade_rows),
+                      "trades": len(trade_rows), "plan": len(plan), "headline": headline,
                       "tsmData": realm["t"]}))
 
 
@@ -629,6 +792,7 @@ def main(argv=None):
     ap.add_argument("--cp", required=True)
     ap.add_argument("--tsm-app")
     ap.add_argument("--tsm-sv")
+    ap.add_argument("--prophet", help="Prophet.lua (SavedVariables), for auction buys TSM missed")
     ap.add_argument("--state", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--watch")
