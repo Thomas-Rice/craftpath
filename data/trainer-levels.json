@@ -94,12 +94,25 @@
   "Warder's Belt": 150
  },
  "Cooking": {
+  "Barbecued Buzzard Wing": 175,
   "Boiled Clams": 50,
   "Coyote Steak": 50,
   "Crab Cake": 75,
   "Dry Pork Ribs": 80,
   "Goblin Deviled Clams": 125,
   "Spider Sausage": 200
+ },
+ "First Aid": {
+  "Anti-Venom": 80,
+  "Healing Potion": 110,
+  "Heavy Linen Bandage": 40,
+  "Heavy Wool Bandage": 115,
+  "Lesser Healing Potion": 55,
+  "Minor Healing Potion": 1,
+  "Silk Bandage": 150,
+  "Simple Poultice": 90,
+  "Wool Bandage": 80,
+  "Woolen Tourniquet": 120
  },
  "Mining": {
   "Azerothium Bar": 275,

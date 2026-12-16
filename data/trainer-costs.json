@@ -1,11 +1,26 @@
 {
  "Cooking": {
+  "Barbecued Buzzard Wing": 450,
   "Boiled Clams": 90,
   "Coyote Steak": 90,
   "Crab Cake": 180,
   "Dry Pork Ribs": 135,
   "Goblin Deviled Clams": 270,
   "Spider Sausage": 3600
+ },
+ "First Aid": {
+  "Anti-Venom": 225,
+  "First Aid Kit": 90,
+  "Healing Potion": 720,
+  "Heavy Linen Bandage": 90,
+  "Heavy Wool Bandage": 900,
+  "Journeyman First Aid": 450,
+  "Lesser Healing Potion": 135,
+  "Minor Healing Potion": 90,
+  "Silk Bandage": 4500,
+  "Simple Poultice": 225,
+  "Wool Bandage": 225,
+  "Woolen Tourniquet": 1080
  },
  "Mining": {
   "Azerothium Bar": 45000,
