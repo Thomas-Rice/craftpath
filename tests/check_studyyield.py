@@ -30,10 +30,12 @@ function UnitClass() return "Warrior", "WARRIOR" end
 """
 
 
-def load(with_craftpath):
+def load(with_craftpath, prefill=False):
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(check_addon.STUBS)
     lua.execute(EXTRA)
+    if prefill:
+        lua.execute('__sybag[0][4] = { n = "Essence of Fire", id = 7078, q = 2 }; __sybag[0][1] = { n = "Copper Bar", id = 2840, q = 9 }')
     loader = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     if with_craftpath:
         toc = open(os.path.join(check_addon.ROOT, "CraftPath.toc"), encoding="utf-8").read().splitlines()
@@ -162,6 +164,43 @@ def main():
     mine = sy.Summary(me)
     assert mine.casts == 3
 
+    # ---- essences from elsewhere stay apart ----
+    n_lots = len(db.lots)
+    # bought on the auction house (CraftPath's purchase tracking)
+    cp.Shopping.Record("Essence of Fire", 5, 200000)
+    bought = db.lots[n_lots + 1]
+    assert bought.src == "paid" and bought["from"] == "bought" and bought.v == 40000 and bought.q == 5
+    # not an essence: ignored
+    cp.Shopping.Record("Copper Bar", 5, 200)
+    assert len(db.lots) == n_lots + 1
+    # selling 2 Fire now: this character's study Fire is all gone, so it's the bought ones
+    G.__invoices[3] = lua.table_from({"item": "Essence of Fire", "bid": 90000, "cut": 4500, "count": 2})
+    G.__fire("MAIL_INBOX_UPDATE")
+    assert bought.sold == 2 and sy.Summary().soldFor == 572000, sy.Summary().soldFor
+    # a transmute: 1 Essence of Air in, 1 Essence of Water out; air from Dedicated Study is used
+    G.__sybag[0][3] = lua.table_from({"n": "Essence of Air", "id": 7082, "q": 1})
+    sy.RecordCast(lua.table_from({1: lua.table_from({"n": "Essence of Air", "id": 7082, "q": 1})}), None,
+                  lua.table_from({"quiet": True}))
+    air = db.lots[len(db.lots)]
+    G.__fire("UNIT_SPELLCAST_START", "player", "guid", 17563)
+    G.__sybag[0][3] = None
+    G.__fire("CHAT_MSG_LOOT", "You create: %s." % link(7080, "Essence of Water"))
+    G.__fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 17563)
+    G.__runTimers()
+    made = db.lots[len(db.lots)]
+    assert made["from"] == "made" and made.n == "Essence of Water" and made.q == 1
+    assert air.used == 1 and air.usedFor == "Hearthstone"  # (the stub names every other spell Hearthstone)
+    # looted from a mob, outside a Dedicated Study cast
+    G.__fire("CHAT_MSG_LOOT", "You receive loot: %s." % link(7076, "Essence of Earth"))
+    assert db.lots[len(db.lots)]["from"] == "looted"
+    # items handed to you (mail, purchases) aren't counted twice
+    G.__fire("CHAT_MSG_LOOT", "You receive item: %sx2." % link(7076, "Essence of Earth"))
+    # other loot is ignored
+    G.__fire("CHAT_MSG_LOOT", "You receive loot: %s." % link(2840, "Copper Bar"))
+    assert db.lots[len(db.lots)].n == "Essence of Earth"
+    s2 = sy.Summary()
+    assert s2.other.got == 5 + 1 + 1 and s2.other.held == 3 + 1 + 1, (s2.other.got, s2.other.held)
+
     # slash: a missed cast added by hand, and the total
     G.SlashCmdList.STUDYYIELD("add 2 " + link(7082, "Essence of Air"))
     assert db.lots[len(db.lots)].n == "Essence of Air" and db.lots[len(db.lots)].q == 2
@@ -194,6 +233,25 @@ def main():
     cast(G2, ["You receive item: %sx2." % link(7078, "Essence of Fire")])
     lot = G2.StudyYieldDB.lots[1]
     assert lot.v == 44000 and lot.src == "TSM realm market value", (lot.v, lot.src)
+
+    # ---- what you already had is used up first ----
+    lua3, G3, sy3 = load(False, prefill=True)
+    db3 = G3.StudyYieldDB
+    before = db3.lots[1]
+    assert before["from"] == "before" and before.n == "Essence of Fire" and before.q == 2
+    G3.__fire("PLAYER_LOGIN")  # logging in again doesn't count them twice
+    assert len(db3.lots) == 1
+    lua3.execute("BANK_CONTAINER = -1")
+    G3.__sybag[-1] = lua3.table_from({1: lua3.table_from({"n": "Living Essence", "id": 12803, "q": 4})})
+    lua3.execute("local f = C_Container.GetContainerNumSlots; C_Container.GetContainerNumSlots = function(b) if b == -1 then return 1 end return f(b) end")
+    G3.__fire("BANKFRAME_OPENED")
+    G3.__fire("BANKFRAME_OPENED")
+    assert len(db3.lots) == 2 and db3.lots[2].n == "Living Essence" and db3.lots[2].q == 4
+    cast(G3, ["You receive item: %sx3." % link(7078, "Essence of Fire")])
+    study = db3.lots[3]
+    assert sy3.RecordSale("Essence of Fire", 3, 300000, "ah") == 1  # 2 of the 3 were already in the bags
+    assert before.sold == 2 and study.sold == 1
+    assert sy3.Summary().soldFor == 100000
     G2.SlashCmdList.STUDYYIELD("")
     check_addon.check_layout(G2, "StudyYieldFrame")
     print("StudyYield: OK")

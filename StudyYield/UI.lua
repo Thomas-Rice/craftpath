@@ -138,6 +138,10 @@ local function summaryRows(s)
     { "Worth on the day you got it", Money(s.valueThen), grey(s.got .. " items") },
     { "Casts", tostring(s.casts), grey(s.itemCasts .. " gave items, " .. s.skillCasts .. " skill-ups") },
   }
+  if s.other and s.other.got > 0 then
+    out[#out + 1] = { "Essences from elsewhere (not counted)", grey(s.other.held .. " held"), grey(s.other.got .. " seen"),
+      tip = { "Essences from elsewhere", "Bought, made, looted, or already in your bags and bank when StudyYield started. They're tracked so they don't get mixed in: sales and crafts use up the oldest essences first, whatever their source, and only Dedicated Study's count here." } }
+  end
   if s.sold > 0 then
     out[#out + 1] = { "Average sale", Money(s.soldFor / s.sold) .. " each", "" }
   end
@@ -202,7 +206,7 @@ local function historyRows()
   local shown = 0
   -- skill-up casts (no items) are listed too
   local entries = {}
-  for _, lot in ipairs(lots) do if not mine or lot.ch == me then entries[#entries + 1] = { t = lot.t, lot = lot } end end
+  for _, lot in ipairs(lots) do if SY.IsStudyLot(lot) and (not mine or lot.ch == me) then entries[#entries + 1] = { t = lot.t, lot = lot } end end
   for _, c in ipairs(SY.db.casts) do
     if (not c.items or #c.items == 0) and (not mine or c.ch == me) then entries[#entries + 1] = { t = c.t, cast = c } end
   end
@@ -238,7 +242,7 @@ local function historyRows()
           sale.how == "vendor" and " (vendor)" or " (auction, after the cut)",
           sale.ch ~= lot.ch and (" by " .. shortName(sale.ch)) or "")
       end
-      if lot.used > 0 then tip[#tip + 1] = lot.used .. " used yourself" end
+      if lot.used > 0 then tip[#tip + 1] = lot.used .. " used" .. (lot.usedFor and (" in " .. lot.usedFor) or " yourself") end
       if open > 0 then tip[#tip + 1] = "|cff999999Right-click: mark the " .. open .. " left as used yourself|r"
       elseif lot.used > 0 then tip[#tip + 1] = "|cff999999Right-click: undo 'used'|r" end
       out[#out + 1] = { date("%d %b %H:%M", lot.t), shortName(lot.ch), lot.n, tostring(lot.q),
@@ -315,7 +319,7 @@ local function create()
   help:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
   help:SetJustifyH("LEFT")
   help:SetWordWrap(false)
-  help:SetText("Sales are matched to your oldest unsold essences. Open your mailbox after selling to pick up auction sales.")
+  help:SetText("Bought and made essences are kept apart; sales use your oldest first. Open your mailbox after selling.")
 
   local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 12, -98)

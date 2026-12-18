@@ -2,7 +2,7 @@
 ## Title: StudyYield
 ## Notes: What the Legacy perk Dedicated Study gives each character: every essence it hands you, what it was worth, when and for how much you sold it, and a permanent record of what the perk has earned.
 ## Author: Thomas Rice
-## Version: 1.0.0
+## Version: 1.1.0
 ## OptionalDeps: CraftPath, TradeSkillMaster, TradeSkillMaster_AppHelper
 ## SavedVariables: StudyYieldDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09

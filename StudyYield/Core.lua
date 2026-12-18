@@ -9,8 +9,15 @@
 --   sale   auction sales (read from "Auction successful" mail) and vendor sales of those items,
 --          matched to the oldest unsold lots: this character's first, then your other
 --          characters' (you may mail essences to one character to sell)
--- You can mark a lot as used (kept for your own crafting) from the window; it then counts at
--- what it was worth when you got it.
+-- Essences that didn't come from Dedicated Study are tracked too, so they never get mixed in:
+--   bought  auction house purchases (CraftPath's purchase tracking, or StudyYield's own)
+--   made    essences you create (transmutes)
+--   looted  essences from mobs and chests
+--   before  what each character already had the first time StudyYield saw its bags and bank
+-- Sales and crafting use up the oldest essences first, whatever their source (first in, first
+-- out), and only the Dedicated Study ones count towards what the perk earned.
+-- Essences used in a craft (a transmute, say) count as used, at what they were worth when you got
+-- them; you can also mark a lot as used yourself from the window.
 --
 -- Prices: CraftPath's own auction scans first (with TradeSkillMaster where CraftPath has no
 -- recent scan), then TradeSkillMaster directly if CraftPath isn't installed, then the vendor.
@@ -22,6 +29,10 @@ _G.StudyYield = SY
 SY.SPELL = "Dedicated Study"
 SY.COOLDOWN = 23 * 3600
 local CAPTURE_SECONDS = 8 -- loot from the cast arrives within this time after it finishes
+
+-- The random Elemental Essences Dedicated Study gives (anything else it gives is tracked too).
+SY.ESSENCES = { ["Essence of Fire"] = true, ["Essence of Earth"] = true, ["Essence of Air"] = true,
+  ["Essence of Water"] = true, ["Essence of Undeath"] = true, ["Living Essence"] = true }
 
 local DEFAULTS = { announce = true, matchAcross = true, tooltip = true, view = "summary", mine = false }
 
@@ -148,6 +159,32 @@ local function lotsOf(name)
 end
 
 function SY.Open(lot) return lot.q - (lot.sold or 0) - (lot.used or 0) end
+function SY.IsStudyLot(lot) return lot.from == nil or lot.from == "study" end
+
+-- Is this an item StudyYield keeps track of? (the essences, and anything Dedicated Study gave)
+local function tracked(name)
+  if not name then return false end
+  if SY.ESSENCES[name] then return true end
+  for _, lot in ipairs(SY.db.lots) do if lot.n == name then return true end end
+  return false
+end
+SY.Tracked = tracked
+
+-- Essences that didn't come from Dedicated Study: from = "bought", "made", "looted" or "before".
+-- each = what you paid for one (bought); otherwise the price that day.
+function SY.AddOther(name, id, q, from, each, opts)
+  local db = SY.db
+  if not (db and name and q and q > 0) then return end
+  opts = opts or {}
+  local src
+  if not each then each, src = SY.Price(name, id) else src = "paid" end
+  local lot = { id = db.nextLot, t = opts.t or time(), ch = opts.ch or SY.CharKey(), n = name, item = id or itemID(name),
+    q = q, v = each and round(each) or nil, src = src, from = from, sold = 0, used = 0, sales = {} }
+  db.nextLot = db.nextLot + 1
+  db.lots[#db.lots + 1] = lot
+  if SY.UI and SY.UI.Refresh then SY.UI.Refresh() end
+  return lot
+end
 
 -- items = { { n = name, id = itemID, q = count }, ... }
 function SY.RecordCast(items, skill, opts)
@@ -184,11 +221,16 @@ function SY.RecordCast(items, skill, opts)
   return cast
 end
 
--- Bag contents: [itemID] = { n = name, q = count }
-local function bagCounts()
+-- Backpack and bags (and the reagent bag where the client has one), not the bank.
+local BAGS = {}
+for b = 0, (_G.NUM_BAG_SLOTS or 4) do BAGS[#BAGS + 1] = b end
+if Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag then BAGS[#BAGS + 1] = Enum.BagIndex.ReagentBag end
+
+-- Bag contents (or the given containers'): [itemID] = { n = name, q = count }
+local function bagCounts(containers)
   local out = {}
   if not (C_Container and C_Container.GetContainerNumSlots) then return out end
-  for bag = 0, 5 do
+  for _, bag in ipairs(containers or BAGS) do
     local okN, slots = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, (okN and slots) or 0 do
       local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
@@ -219,27 +261,29 @@ local function patterns()
   if lootPatterns then return lootPatterns end
   lootPatterns = {}
   local names = {
-    { "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "You receive item: %sx%d." },
-    { "LOOT_ITEM_SELF_MULTIPLE", "You receive loot: %sx%d." },
-    { "LOOT_ITEM_CREATED_SELF_MULTIPLE", "You create: %sx%d." },
-    { "LOOT_ITEM_PUSHED_SELF", "You receive item: %s." },
-    { "LOOT_ITEM_SELF", "You receive loot: %s." },
-    { "LOOT_ITEM_CREATED_SELF", "You create: %s." },
+    -- "receive item" also covers mail and purchases, which are counted elsewhere: only a
+    -- Dedicated Study cast takes it ("pushed" isn't recorded on its own)
+    { "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "You receive item: %sx%d.", "pushed" },
+    { "LOOT_ITEM_SELF_MULTIPLE", "You receive loot: %sx%d.", "looted" },
+    { "LOOT_ITEM_CREATED_SELF_MULTIPLE", "You create: %sx%d.", "made" },
+    { "LOOT_ITEM_PUSHED_SELF", "You receive item: %s.", "pushed" },
+    { "LOOT_ITEM_SELF", "You receive loot: %s.", "looted" },
+    { "LOOT_ITEM_CREATED_SELF", "You create: %s.", "made" },
   }
   for _, e in ipairs(names) do
     local fmt = _G[e[1]] or e[2]
-    lootPatterns[#lootPatterns + 1] = toPattern(fmt)
+    lootPatterns[#lootPatterns + 1] = { toPattern(fmt), e[3] }
   end
   return lootPatterns
 end
 
 function SY.ParseLoot(msg)
   for _, p in ipairs(patterns()) do
-    local link, q = msg:match(p)
+    local link, q = msg:match(p[1])
     if link then
       local n = link:match("%[(.-)%]") or link
       local id = tonumber(link:match("item:(%d+)"))
-      return { n = n, id = id, q = tonumber(q) or 1 }
+      return { n = n, id = id, q = tonumber(q) or 1 }, p[2]
     end
   end
 end
@@ -307,10 +351,12 @@ SY.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
 end)
 
 SY.On("CHAT_MSG_LOOT", function(msg)
+  if type(msg) ~= "string" or not SY.db then return end
+  local it, kind = SY.ParseLoot(msg)
+  if not it then return end
   local list = pending and pending.items or castLoot
-  if not list or type(msg) ~= "string" then return end
-  local it = SY.ParseLoot(msg)
-  if it then addLoot(list, it) end
+  if list then addLoot(list, it)
+  elseif kind ~= "pushed" and tracked(it.n) then SY.AddOther(it.n, it.id, it.q, kind) end
 end)
 
 SY.On("CHAT_MSG_SKILL", function(msg)
@@ -321,14 +367,10 @@ end)
 -- Sales: matched to the oldest unsold lots
 ---------------------------------------------------------------------------
 
--- name, quantity sold, total copper received (after the auction cut), "ah" or "vendor".
--- Returns how many came from Dedicated Study.
-function SY.RecordSale(name, q, total, how, opts)
+-- Uses up q of an item, oldest first: this character's, then (matchAcross) your others'.
+-- fn(lot, take) records what happened to each. Returns how many came from Dedicated Study.
+local function takeOldest(name, q, me, fn)
   local db = SY.db
-  if not db or not name or not q or q <= 0 then return 0 end
-  opts = opts or {}
-  local me, t = opts.ch or SY.CharKey(), opts.t or time()
-  local each = (total or 0) / q
   local mine, others = {}, {}
   for _, lot in ipairs(lotsOf(name)) do
     if SY.Open(lot) > 0 then
@@ -337,19 +379,42 @@ function SY.RecordSale(name, q, total, how, opts)
   end
   local byTime = function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end
   table.sort(mine, byTime); table.sort(others, byTime)
-  local left = q
+  local left, study = q, 0
   for _, list in ipairs({ mine, others }) do
     for _, lot in ipairs(list) do
       if left <= 0 then break end
       local take = math.min(left, SY.Open(lot))
-      lot.sold = (lot.sold or 0) + take
-      lot.sales[#lot.sales + 1] = { t = t, q = take, g = round(each * take), how = how, ch = me }
+      fn(lot, take)
+      if SY.IsStudyLot(lot) then study = study + take end
       left = left - take
     end
   end
-  local matched = q - left
-  if matched > 0 and SY.UI and SY.UI.Refresh then SY.UI.Refresh() end
-  return matched
+  if q > left and SY.UI and SY.UI.Refresh then SY.UI.Refresh() end
+  return study
+end
+
+-- name, quantity sold, total copper received (after the auction cut), "ah" or "vendor".
+-- Returns how many came from Dedicated Study.
+function SY.RecordSale(name, q, total, how, opts)
+  if not SY.db or not name or not q or q <= 0 then return 0 end
+  opts = opts or {}
+  local me, t = opts.ch or SY.CharKey(), opts.t or time()
+  local each = (total or 0) / q
+  return takeOldest(name, q, me, function(lot, take)
+    lot.sold = (lot.sold or 0) + take
+    lot.sales[#lot.sales + 1] = { t = t, q = take, g = round(each * take), how = how, ch = me }
+  end)
+end
+
+-- Used in a craft (what = the spell's name).
+function SY.RecordUsed(name, q, what)
+  if not SY.db or not name or not q or q <= 0 then return 0 end
+  local t = time()
+  return takeOldest(name, q, SY.CharKey(), function(lot, take)
+    lot.used = (lot.used or 0) + take
+    lot.usedAt = t
+    lot.usedFor = what or lot.usedFor
+  end)
 end
 
 function SY.MarkUsed(lot, q)
@@ -365,10 +430,6 @@ function SY.UnmarkUsed(lot)
   if SY.UI and SY.UI.Refresh then SY.UI.Refresh() end
 end
 
-local function studyItem(name)
-  for _, lot in ipairs(SY.db.lots) do if lot.n == name then return true end end
-  return false
-end
 
 -- Auction sales: each "Auction successful" mail has an invoice (item, price, cut, count).
 -- Each mail counts once; its expiry time (worked out from "days left") identifies it.
@@ -378,7 +439,7 @@ function SY.ReadInvoices()
   local now = time()
   for i = 1, GetInboxNumItems() or 0 do
     local ok, kind, itemName, _, bid, _, _, cut, _, _, _, count = pcall(GetInboxInvoiceInfo, i)
-    if ok and kind == "seller" and itemName and bid and studyItem(itemName) then
+    if ok and kind == "seller" and itemName and bid and tracked(itemName) then
       count = (type(count) == "number" and count > 0) and count or 1
       local daysLeft = select(7, GetInboxHeaderInfo(i))
       local expires = now + (daysLeft or 0) * 86400
@@ -404,7 +465,7 @@ local bagSnap = {}
 local function snapSlots()
   if not (C_Container and C_Container.GetContainerNumSlots) then return end
   wipe(bagSnap)
-  for bag = 0, 5 do
+  for _, bag in ipairs(BAGS) do
     local okN, slots = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, (okN and slots) or 0 do
       local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
@@ -423,7 +484,7 @@ local function hookVendor()
     if not (MerchantFrame and MerchantFrame:IsShown()) then return end
     local e = bagSnap[bag .. ":" .. slot]
     bagSnap[bag .. ":" .. slot] = nil
-    if not e or not studyItem(e.n) then return end
+    if not e or not tracked(e.n) then return end
     local each = vendorPrice(e.n, e.id)
     if each then SY.RecordSale(e.n, e.q, each * e.q, "vendor") end
   end)
@@ -432,6 +493,99 @@ end
 SY.On("MAIL_INBOX_UPDATE", function() SY.ReadInvoices() end)
 SY.On("MERCHANT_SHOW", snapSlots)
 SY.On("BAG_UPDATE_DELAYED", function() if MerchantFrame and MerchantFrame:IsShown() then snapSlots() end end)
+
+---------------------------------------------------------------------------
+-- Essences from elsewhere: bought, used in crafts, and what you had already
+---------------------------------------------------------------------------
+
+-- [name] = count of tracked items in the bags (or containers)
+local function trackedCounts(containers)
+  local out = {}
+  for _, e in pairs(bagCounts(containers)) do
+    if tracked(e.n) then out[e.n] = (out[e.n] or 0) + e.q end
+  end
+  return out
+end
+
+-- Crafting with an essence (a transmute, say): what left the bags during the cast is used.
+local craftSnap
+SY.On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+  if unit == "player" and SY.db and not isStudy(spellID) then craftSnap = trackedCounts() end
+end)
+SY.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then craftSnap = nil end end)
+SY.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+  if unit ~= "player" or not craftSnap or isStudy(spellID) then return end
+  local before = craftSnap
+  craftSnap = nil
+  local what
+  if C_Spell and C_Spell.GetSpellName then
+    local ok, n = pcall(C_Spell.GetSpellName, spellID); if ok then what = n end
+  end
+  C_Timer.After(1, function()
+    local now = trackedCounts()
+    for n, q in pairs(before) do
+      local after = now[n] or 0
+      if after < q then SY.RecordUsed(n, q - after, what) end
+    end
+  end)
+end)
+
+-- Auction house purchases: CraftPath already watches them (any window); without CraftPath,
+-- StudyYield watches commodity purchases itself.
+local commodity
+local function nameOf(id)
+  if id and C_Item and C_Item.GetItemNameByID then
+    local ok, n = pcall(C_Item.GetItemNameByID, id); if ok and n then return n end
+  end
+end
+local function hookPurchases()
+  if SY.purchaseHooked then return end
+  SY.purchaseHooked = true
+  local cp = _G.CraftPathAPI
+  if cp and cp.Shopping and cp.Shopping.Record then
+    hooksecurefunc(cp.Shopping, "Record", function(name, qty, total)
+      if tracked(name) and qty and qty > 0 then SY.AddOther(name, nil, qty, "bought", total and total / qty or nil) end
+    end)
+    return
+  end
+  if not C_AuctionHouse then return end
+  if C_AuctionHouse.StartCommoditiesPurchase then
+    hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty) commodity = { id = id, qty = qty } end)
+  end
+  if C_AuctionHouse.ConfirmCommoditiesPurchase then
+    hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
+      if commodity and commodity.id == id then commodity.ok, commodity.qty = true, qty or commodity.qty
+      else commodity = { id = id, qty = qty, ok = true } end
+    end)
+  end
+  SY.On("COMMODITY_PRICE_UPDATED", function(unit, total) if commodity then commodity.unit, commodity.total = unit, total end end)
+  SY.On("COMMODITY_PURCHASE_FAILED", function() commodity = nil end)
+  SY.On("COMMODITY_PURCHASE_SUCCEEDED", function()
+    local c = commodity
+    commodity = nil
+    if not (c and c.ok and c.qty and c.qty > 0) then return end
+    local name = nameOf(c.id)
+    local total = c.total or (c.unit and c.unit * c.qty)
+    if tracked(name) then SY.AddOther(name, c.id, c.qty, "bought", total and total / c.qty or nil) end
+  end)
+end
+
+-- What each character already had the first time StudyYield sees its bags (at login) and its
+-- bank (when you open it): unknown origin, used up first.
+local function baseline(key, containers)
+  local me = SY.db.chars[SY.CharKey()]
+  if me[key] then return end
+  me[key] = true
+  for n, q in pairs(trackedCounts(containers)) do SY.AddOther(n, nil, q, "before") end
+end
+
+SY.On("BANKFRAME_OPENED", function()
+  if not SY.db then return end
+  local bank = { _G.BANK_CONTAINER or -1 }
+  local first = (_G.NUM_BAG_SLOTS or 4) + 1
+  for b = first, first + (_G.NUM_BANKBAGSLOTS or 7) - 1 do bank[#bank + 1] = b end
+  baseline("bankBaseline", bank)
+end)
 
 ---------------------------------------------------------------------------
 -- Adding up
@@ -458,8 +612,13 @@ function SY.Summary(ch)
     end
   end
   local priceNow = {}
+  s.other = { held = 0, got = 0 }
   for _, lot in ipairs(db.lots) do
-    if not ch or lot.ch == ch then
+    if (not ch or lot.ch == ch) and not SY.IsStudyLot(lot) then
+      s.other.got = s.other.got + lot.q
+      s.other.held = s.other.held + SY.Open(lot)
+    end
+    if (not ch or lot.ch == ch) and SY.IsStudyLot(lot) then
       if priceNow[lot.n] == nil then priceNow[lot.n] = SY.Price(lot.n, lot.item) or false end
       local now = priceNow[lot.n] or lot.v or 0
       local open = SY.Open(lot)
@@ -504,11 +663,13 @@ end
 
 SY.On("PLAYER_LOGIN", function()
   hookVendor()
+  hookPurchases()
+  if SY.db then baseline("baseline") end
   if not (TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item) then return end
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
     if not (SY.db and SY.db.settings.tooltip and data and data.id) then return end
     local open = 0
-    for _, lot in ipairs(SY.db.lots) do if lot.item == data.id then open = open + SY.Open(lot) end end
+    for _, lot in ipairs(SY.db.lots) do if lot.item == data.id and SY.IsStudyLot(lot) then open = open + SY.Open(lot) end end
     if open > 0 then tooltip:AddDoubleLine("|cff9d7dffStudyYield|r", open .. " from " .. SY.SPELL .. " unsold", 1, 1, 1, 1, 1, 1) end
   end)
 end)

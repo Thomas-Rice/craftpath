@@ -64,8 +64,9 @@ Its data is in its own saved variables (`ProphetDB`); history recorded by older 
 
 - **Every cast is recorded** per character: the essences it gave (from the loot message, or from your bags if there isn't one), or the skill-up while your tradeskills are under 300.
 - **Each item is valued** on the day you got it, and the price source is noted.
-- **Sales are matched** to your oldest unsold Dedicated Study essences: auction sales from the "Auction successful" mail (after the cut), and vendor sales. This character's essences come first, then your other characters' (for when you mail them to one character to sell). `/sy across` turns that off.
-- **Used them yourself?** Right-click a row in History to mark what's left as used; it counts at its value that day.
+- **Sales are matched** to your oldest unsold essences: auction sales from the "Auction successful" mail (after the cut), and vendor sales. This character's essences come first, then your other characters' (for when you mail them to one character to sell). `/sy across` turns that off.
+- **Bought and made essences are kept apart.** Auction house purchases (from CraftPath's purchase tracking, or StudyYield's own without it), essences you create (transmutes), essences looted from mobs, and whatever each character already had when StudyYield first saw its bags and bank are all tracked as separate lots. Sales and crafts use up the oldest essences first, whatever their source, and only Dedicated Study's count towards its earnings.
+- **Used in a craft?** Essences that leave your bags during a craft (a transmute) count as used, at their value the day you got them. You can also right-click a row in History to mark what's left as used.
 - **Earned** = what you sold for + what you used (value then) + what you still hold (at today's price).
 
 `/sy` opens the window: *Summary* (lifetime and month by month), *Items*, *Characters* (with when each can cast again: 23-hour cooldown) and *History*. `/sy total` prints the lifetime total; `/sy add 3 Essence of Fire` records a cast it missed. Data is in `StudyYieldDB` and nothing is ever deleted.
