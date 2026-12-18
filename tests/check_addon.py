@@ -362,7 +362,26 @@ def lua_list(t):
     return [t[i] for i in range(1, len(t) + 1)] if t else []
 
 
+def check_escapes():
+    """A lone backslash in a Lua string ("Fonts\\ARIALN.TTF" written with one) is silently dropped
+    by Lua: the game then can't find the file. Paths need a double backslash."""
+    import glob
+    bad = []
+    base = os.path.join(ROOT, "..")
+    for f in sorted(glob.glob(os.path.join(base, "*", "**", "*.lua"), recursive=True)):
+        if "node_modules" in f:
+            continue
+        for i, line in enumerate(open(f, encoding="utf-8"), 1):
+            if line.lstrip().startswith("--"):
+                continue
+            code = line.split("--")[0]
+            if _re.search(r'(?<!\\)(?:\\\\)*\\[^abfnrtv\\"\'0-9\n\[\]]', code):
+                bad.append("%s:%d: %s" % (os.path.relpath(f, base), i, line.strip()[:90]))
+    assert not bad, "single backslash in a Lua string:\n  " + "\n  ".join(bad)
+
+
 def main():
+    check_escapes()
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(STUBS)
     toc = open(os.path.join(ROOT, "CraftPath.toc"), encoding="utf-8").read().splitlines()

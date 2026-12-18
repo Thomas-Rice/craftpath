@@ -26,7 +26,7 @@ K.THEMES = {
     bg = { 0.961, 0.961, 0.969, 0.98 }, header = { 1, 1, 1, 1 }, panel = { 0.933, 0.933, 0.945, 1 },
     box = { 1, 1, 1, 1 }, button = { 1, 1, 1, 1 }, line = { 0.835, 0.835, 0.855, 1 },
     hover = { 0.925, 0.945, 0.985, 1 }, sel = { 0.878, 0.922, 0.988, 1 }, stripe = { 0, 0, 0, 0.022 },
-    shadow = false, font = "Fonts\ARIALN.TTF",
+    shadow = false, font = "Fonts\\ARIALN.TTF",
   },
   dark = {
     hex = { gold = "ffd24c", goldDim = "b8913a", text = "ded6c4", strong = "ffffff", mute = "8f877a", white = "ffffff",
@@ -66,7 +66,7 @@ function K.ApplyTheme(name)
     if obj and obj.SetFont then
       local base = _G[BASE[size]]
       local path, _, flags = base and base.GetFont and base:GetFont()
-      obj:SetFont(t.font or path or "Fonts\FRIZQT__.TTF", t.font and px + 1 or px, t.font and "" or (flags or ""))
+      obj:SetFont(t.font or path or "Fonts\\FRIZQT__.TTF", t.font and px + 1 or px, t.font and "" or (flags or ""))
       if obj.SetShadowOffset then obj:SetShadowOffset(t.shadow and 1 or 0, t.shadow and -1 or 0) end
       K.FONT[size] = fname
     else
