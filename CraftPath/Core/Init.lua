@@ -26,6 +26,7 @@ local DEFAULTS = {
     profession = "Engineering",
     from = 1, to = 300, useMySkill = true, capToLevel = true,
     allowRecipeItems = true, allowFavor = true, spec = "none", overtimeRank = 0,
+    theme = "light", cdAlerts = true, cdToast = true, cdSound = true, cdAlts = true,
     openWithAH = false, tooltip = true, maxOverPct = 25, craftHelper = true, useOwned = true, markBags = true,
     profitUnknown = false, profitSort = "safe", -- kept for older Prophet data; Prophet has its own now
     resale = "vendor", -- selling what you craft while levelling: "off", "vendor", or "auction" (vendor + AH)
@@ -223,7 +224,10 @@ function ns.MakePlan(override)
     comparePlain = not (override and override.noCompare),
   }
   local plan = ns.Planner.Plan(opts)
-  if not override then ns.lastPlan = plan end
+  if not override then
+    ns.lastPlan = plan
+    if ns.Fire then ns.Fire("PLAN_UPDATED", plan) end
+  end
   return plan
 end
 
@@ -257,8 +261,20 @@ SlashCmdList.CRAFTPATH = function(msg)
   elseif msg == "reset" then
     wipe(ns.db.prices); wipe(ns.db.done)
     ns.Print("Auction prices cleared.")
+  elseif msg == "classic" or msg == "planner" then
+    ns.UI.Toggle()
+  elseif msg == "cooldowns" or msg == "cd" then
+    ns.Hub.Open("cooldowns")
+  elseif msg == "market" then
+    ns.Hub.Open("market")
+  elseif msg == "alts" then
+    ns.Hub.Open("alts")
+  elseif msg == "settings" or msg == "options" then
+    ns.Hub.Open("settings")
   elseif msg == "help" then
-    ns.Print("/cpath — open the planner")
+    ns.Print("/cpath — open the CraftPath window (also the minimap button)")
+    ns.Print("/cpath cooldowns | market | alts | settings — open at that tab")
+    ns.Print("/cpath classic — the old planner window")
     ns.Print("/cpath scan — full auction house scan (at the AH, every 15 min)")
     ns.Print("/cpath list — scan just the items on your shopping list")
     ns.Print("/cpath craft — turn the crafting helper (beside the profession window) on or off")
@@ -269,12 +285,12 @@ SlashCmdList.CRAFTPATH = function(msg)
     ns.Print("/cpath reset — forget all auction prices")
     ns.Print("/cpath perf — print anything that takes a noticeable time (for lag reports)")
   else
-    ns.UI.Toggle()
+    ns.Hub.Toggle()
   end
 end
 
 function CraftPath_OnAddonCompartmentClick()
-  ns.UI.Toggle()
+  ns.Hub.Toggle()
 end
 
 -- CraftPath's shared core (prices, recipes, game state, the planner and profit engines) for

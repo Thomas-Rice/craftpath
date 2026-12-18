@@ -18,6 +18,7 @@ Scanner.status = ""
 local function setStatus(text)
   Scanner.status = text
   if ns.UI and ns.UI.SetStatus then ns.UI.SetStatus(text) end
+  if ns.Fire then ns.Fire("SCAN_STATUS", text) end
 end
 
 local function itemNameFromKey(itemKey)
@@ -113,6 +114,7 @@ local function nextQuery()
     Scanner.queue = nil
     setStatus(("Scanned %d items."):format(#q.items))
     if q.onDone then q.onDone() end
+    if ns.Fire then ns.Fire("PRICES_UPDATED", "list") end
     return
   end
   if C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then
@@ -277,6 +279,7 @@ readFullScan = function()
         ns.Print(("Full scan done: %d items priced. Prices are saved when you /reload or log out."):format(named))
         if ns.UI then ns.UI.Replan() end
         if ns.ProfitUI then ns.ProfitUI.Recompute() end
+        if ns.Fire then ns.Fire("PRICES_UPDATED", "full") end
       end
       for itemID, b in pairs(best) do
         local name = b.name or nameOf[itemID]

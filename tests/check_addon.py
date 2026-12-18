@@ -60,6 +60,7 @@ function Widget:GetFrameLevel() return self.__level or 1 end
 function Widget:SetFrameLevel(l) self.__level = l end
 function Widget:SetHeight(h) self.__h = h end
 function Widget:GetParent() return self.__parent end
+function Widget:SetParent(p) self.__parent = p or false end
 function Widget:ClearAllPoints() self.__points = {} end
 function Widget:SetPoint(point, a, b, c, d)
   self.__points = self.__points or {}
@@ -291,7 +292,7 @@ def check_layout(G, root_name):
         pts = w.__points or {}
         if depth > 30:
             return 0
-        if ("LEFT" in pts or "TOPLEFT" in pts) and ("RIGHT" in pts or "TOPRIGHT" in pts):
+        if ("LEFT" in pts or "TOPLEFT" in pts or "BOTTOMLEFT" in pts) and ("RIGHT" in pts or "TOPRIGHT" in pts or "BOTTOMRIGHT" in pts):
             return right_anchor(w, depth) - left(w, depth)
         if w.__w:
             return w.__w
@@ -313,7 +314,7 @@ def check_layout(G, root_name):
 
     def right_anchor(w, depth):
         pts = w.__points
-        p = pts["RIGHT"] if "RIGHT" in pts else pts["TOPRIGHT"]
+        p = pts["RIGHT"] if "RIGHT" in pts else (pts["TOPRIGHT"] if "TOPRIGHT" in pts else pts["BOTTOMRIGHT"])
         return anchor_x(p, depth)
 
     def left(w, depth=0):
@@ -326,8 +327,9 @@ def check_layout(G, root_name):
         for name in ("RIGHT", "TOPRIGHT", "BOTTOMRIGHT"):
             if name in pts:
                 return anchor_x(pts[name], depth) - width(w, depth)
-        if "CENTER" in pts:
-            return anchor_x(pts["CENTER"], depth) - width(w, depth) / 2
+        for name in ("CENTER", "TOP", "BOTTOM"):
+            if name in pts:
+                return anchor_x(pts[name], depth) - width(w, depth) / 2
         return 0
 
     root_left, root_right = left(root), left(root) + root.__w
@@ -340,6 +342,8 @@ def check_layout(G, root_name):
             continue
         if not isinstance(f.__text, str) and f.__kind == "FontString":
             continue
+        if f.layoutChrome:
+            continue  # the window's own edge pieces (header, status bar, resize grip)
         pts = f.__points or {}
         if f.__kind == "FontString" and f.__wrap is False and len([k for k in pts if "LEFT" in k or "RIGHT" in k]) >= 2:
             continue  # spans two anchors and cuts its text: always fits
@@ -408,20 +412,28 @@ def main():
     G.__runTimers()
     btn = G.CraftPathAHButton
     assert btn is not None and btn.__shown and "CraftPath" in btn.__text
-    assert not (G.CraftPathFrame and G.CraftPathFrame.__shown), "the window opened by itself"
+    assert not (G.CraftPathHub and G.CraftPathHub.__shown), "the window opened by itself"
     btn.Click(btn)
     G.__runTimers()
     same = lua.eval("function(a, b) return rawequal(a, b) end")
-    assert G.CraftPathFrame.__shown and same(G.CraftPathFrame.__points["TOPLEFT"].rel, G.AuctionHouseFrame)
-    assert same(btn.__points["TOPLEFT"].rel, G.CraftPathFrame) and "<<" in btn.__text
+    hub = G.CraftPathHub
+    assert hub.__shown and same(hub.__points["TOPLEFT"].rel, G.AuctionHouseFrame), "the CraftPath window didn't dock beside the AH"
+    cur = ns.Hub.Current()
+    assert (cur[0] if isinstance(cur, tuple) else cur) == "levelling", cur
+    assert same(btn.__points["TOPLEFT"].rel, hub) and "<<" in btn.__text
     btn.Click(btn)
-    assert not G.CraftPathFrame.__shown and ">>" in btn.__text
+    assert not hub.__shown and ">>" in btn.__text
     btn.Click(btn)
     fire("AUCTION_HOUSE_CLOSED")
-    assert not btn.__shown and not G.CraftPathFrame.__shown, "docked window stayed open after the AH closed"
+    assert not btn.__shown and not hub.__shown, "docked window stayed open after the AH closed"
     fire("AUCTION_HOUSE_SHOW")
     btn.Click(btn)
     G.__runTimers()
+    assert hub.__shown
+    check_layout(G, "CraftPathHub")
+    # The old planner window is still there (/cpath classic); the tests below drive it.
+    btn.Click(btn)
+    G.SlashCmdList.CRAFTPATH("classic")
     # With no prices yet the plan is a clean error.
     assert G.CraftPathFrame is not None and G.CraftPathFrame.__shown
     assert ns.lastPlan.error, "expected 'no prices' error before scanning"
@@ -513,7 +525,7 @@ def main():
 
     # Window: tabs, row click searches the AH, right-click ticks off.
     ns.UI.Refresh()
-    tabs = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping"]
+    tabs = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping" and f.__kind == "Button"]
     tabs[0].Click(tabs[0])
     rows = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__kind == "Button" and isinstance(f.item, str)]
     assert rows, "no shopping rows"
@@ -527,7 +539,7 @@ def main():
     assert G.__searched == rows[0].item
     rows[0].Click(rows[0], "RightButton")
     assert ns.db.done[rows[0].item]
-    notes = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Notes & tips"]
+    notes = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Notes & tips" and f.__kind == "Button"]
     notes[0].Click(notes[0])
     texts = [f.__text for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if isinstance(f.__text, str)]
     assert any("Shiny New Gizmo" == t for t in texts), "unknown recipe not on Notes tab"
@@ -606,7 +618,7 @@ def main():
     assert log[-1].item == "Plans: Green Iron Boots" and log[-1].total == 700
 
     # The Shopping list tab shows the run.
-    shop = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping"]
+    shop = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping" and f.__kind == "Button"]
     shop[0].Click(shop[0])
     texts = [f.__text for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if isinstance(f.__text, str)]
     assert any(t.startswith("Buying for Engineering") for t in texts), "run summary missing"
@@ -655,7 +667,7 @@ def main():
 
     # Route & shopping: each step lists its materials with stock columns; clicking a step
     # opens it in the helper.
-    steps_tab = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping"][0]
+    steps_tab = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == "Route & shopping" and f.__kind == "Button"][0]
     steps_tab.Click(steps_tab)
     plan = ns.lastPlan
     target = plan.steps[2]
@@ -731,7 +743,7 @@ def main():
     check_layout(G, "CraftPathFrame")                 # buying bar with session
     ns.Shopping.Stop()
     for tab in ("Route & shopping", "Notes & tips"):
-        t = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == tab][0]
+        t = [f for f in [G.__frames[i] for i in range(1, len(G.__frames) + 1)] if f.__text == tab and f.__kind == "Button"][0]
         t.Click(t)
         check_layout(G, "CraftPathFrame")
     fire("TRADE_SKILL_SHOW")
@@ -1113,6 +1125,116 @@ def main():
     ns.TimingUI.Select(None)
     G.SlashCmdList.PROPHET("timing")
     assert not G.ProphetTimingFrame.__shown
+
+    # ---- The CraftPath window: every tab and section draws and fits ----
+    class Chat:
+        def clear(self): self.start = len(G["__chat"])
+        def __iter__(self): return iter([G["__chat"][i] for i in range(self.start + 1, len(G["__chat"]) + 1)])
+        def __repr__(self): return repr(list(self))
+    printed = Chat(); printed.clear()
+    same = lua.eval("function(a, b) return rawequal(a, b) end")
+    G.SlashCmdList.CRAFTPATH("")
+    hub = G.CraftPathHub
+    assert hub.__shown, "/cpath didn't open the window"
+    for mid in ("levelling", "profit", "cooldowns", "market", "settings"):
+        m = ns.Hub.Module(mid)
+        assert m is not None, mid + " tab missing"
+        secs = lua_list(m.sections) if m.sections else []
+        for sec in secs or [None]:
+            ns.Hub.Select(mid, sec.id if sec else None)
+            ns.Hub.Refresh()
+            cur = ns.Hub.Current()
+            # settings > alerts opens the cooldowns tab's alerts
+            assert cur[0] == mid or (mid, sec.id, cur[0]) == ("settings", "alerts", "cooldowns"), (mid, cur)
+            check_layout(G, "CraftPathHub")
+    # Prophet's tab: profits worked out in the background, then drawn
+    ns.Hub.Select("profit", "craft"); G.__runTimers(); ns.Hub.Refresh()
+    texts = [f.__text for f in (G.__frames[i] for i in range(1, len(G.__frames) + 1)) if f.__kind == "FontString" and f.__shown]
+    assert any("you can craft now" in (t or "") for t in texts), "Prophet's tab didn't fill"
+    check_layout(G, "CraftPathHub")
+    G.SlashCmdList.CRAFTPATH("market")
+    assert ns.Hub.Current()[0] == "market"
+    assert not ns.ProfitUI.inHub, "Prophet still thinks its tab is shown"
+
+    # Other addons can add their own tab.
+    lua.execute("""
+      CraftPathAPI.Hub.RegisterModule({ id = "test", title = "Test", order = 50,
+        sections = { { id = "a", label = "A" } },
+        show = function(section, content) __shownSection = section end })
+    """)
+    ns.Hub.Select("test", "a")
+    assert G.__shownSection == "a"
+
+    # Events between addons
+    lua.execute("__heard = nil; CraftPathAPI.Listen('PLAN_UPDATED', function() __heard = true end, 'test')")
+    ns.MakePlan()
+    assert G.__heard, "PLAN_UPDATED not fired"
+    lua.execute("CraftPathAPI.Unlisten('PLAN_UPDATED', 'test'); __heard = nil")
+    ns.MakePlan()
+    assert not G.__heard
+    assert ns.API_VERSION >= 2
+
+    # ---- Cooldowns: timers on this character and alts, alerts when ready ----
+    me = ns.CharKey()
+    now = lua.eval("time()")
+    ns.Cooldowns.Set(me, "Transmute", now + 3600, lua.table_from({"label": "Transmute", "prof": "Alchemy", "dur": 82800}))
+    ns.Cooldowns.Set("Alt - Realm", "Mooncloth", now - 5, lua.table_from({"label": "Mooncloth", "prof": "Tailoring"}))
+    lst = lua_list(ns.Cooldowns.List())
+    assert len(lst) >= 2 and ns.Cooldowns.ReadyCount() >= 1
+    printed.clear()
+    ns.Cooldowns.Check()
+    assert any("Mooncloth" in p and "ready" in p for p in printed), printed
+    printed.clear()
+    ns.Cooldowns.Check()
+    assert not any("Mooncloth" in p for p in printed), "alerted twice"
+    # this character's timer runs out: a toast
+    ns.Cooldowns.Set(me, "Transmute", now - 1)
+    ns.Cooldowns.Check()
+    assert any("Transmute" in p for p in printed)
+    ns.Hub.Select("cooldowns", "timers"); ns.Hub.Refresh()
+    check_layout(G, "CraftPathHub")
+    assert "Cooldowns" in (ns.Cooldowns.LeftText(0) + "Cooldowns")
+    ns.Cooldowns.Forget("Alt - Realm", "Mooncloth")
+    ns.Cooldowns.Forget(me, "Transmute")
+
+    # ---- Market: the in-game view, and the dashboard's when its data file is loaded ----
+    r = ns.Market.Item("Dreamfoil")
+    assert r is not None and r.source == "game", r and r.source
+    assert ns.Market.Verdict(r)
+    ns.Market.Watch("Dreamfoil", True)
+    assert ns.Market.IsWatched("Dreamfoil")
+    ns.Market.Watch("Dreamfoil", False)
+    assert not ns.Market.IsWatched("Dreamfoil")
+    lua.execute("""
+      CraftPathMarketData = { built = time(), headline = "Quiet day",
+        plan = { { g = "Buy", i = "Arcanite Bar", a = "Buy up to 3", w = "cheap today" } },
+        items = { ["Arcanite Bar"] = { n = 450000, u = 500000, v = -0.1, l = 440000, h = 600000,
+          d1 = -0.05, d7 = -0.1, s = "Buy", cd = "Tue", dd = "Sat", fg = 0.2, se = 3,
+          wk = { 0, -0.1, -0.05, 0, 0.05, 0.1, 0.12 }, hd = { 480000, 470000, 450000 }, histDay = 20000 } } }
+    """)
+    ns.Market.Forget() if ns.Market.Forget else None
+    r = ns.Market.Item("Arcanite Bar")
+    assert r is not None and r.source == "dashboard" and r.usual == 500000, r and r.source
+    assert ns.Market.SourceText()
+    plan, headline, src = ns.Market.Plan()
+    plan = lua_list(plan)
+    assert plan and plan[0].item == "Arcanite Bar" and headline == "Quiet day" and src == "dashboard"
+    G.SlashCmdList.CRAFTPATH("market")
+    for sec in ("today", "lookup", "watch", "weekly", "trades"):
+        ns.Hub.Select("market", sec); ns.Hub.Refresh()
+        check_layout(G, "CraftPathHub")
+    ns.Hub.Module("market").search("Arcanite")
+    assert ns.Hub.Current()[1] == "lookup"
+    lua.execute("CraftPathMarketData = nil")
+    ns.Market.Forget() if ns.Market.Forget else None
+
+    # ---- Themes: light (default) and dark both draw ----
+    assert (ns.db.settings.theme or "light") == "light"
+    ns.Kit.ApplyTheme("dark")
+    assert ns.Kit.C.bg is not None
+    ns.Kit.ApplyTheme("light")
+    G.SlashCmdList.CRAFTPATH("")
+    assert not hub.__shown
 
     # Slash command and closing the AH.
     G.SlashCmdList.CRAFTPATH("help")

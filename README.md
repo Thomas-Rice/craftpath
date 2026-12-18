@@ -4,6 +4,19 @@ A World of Warcraft: Forever addon that works out the **cheapest way to level a 
 
 Starting with **Engineering** and **Blacksmithing**. A companion website showing the same routes is planned.
 
+## The CraftPath window (1.0)
+
+One window for all your professions, opened with `/cpath`, the minimap button or the button beside the auction house. It uses a light theme by default; a dark theme is in Settings.
+
+- **Levelling**: the cheapest route and shopping list (everything below).
+- **Profit** (with Prophet): what to craft today for a profit, plus your history and trades.
+- **Alts** (with AltStock): what each alt needs, one combined buy list, and a send plan for the mailbox.
+- **Cooldowns**: every character's transmutes, Mooncloth and other cooldowns, with a live countdown. You get a pop-up, a sound and a chat line when one is ready, and alerts for your alts too. It also shows which cooldown craft is worth the most per day.
+- **Market**: today's plan (what to sell, buy and avoid), an item look-up with its price history and buy and sell weekdays, your watchlist, weekly flips and your trades. It uses the market dashboard's data when the scheduled update has written it (the `_CraftPathMarket` addon), and your own scans otherwise.
+- **Settings**: theme, minimap button, tooltips and alerts.
+
+CraftPath is also the shared core your other addons use (prices, holdings, characters, cooldowns, market signals and tabs in this window). See [docs/API.md](docs/API.md). The old planner window is still there: `/cpath classic`.
+
 ## What it does
 
 - **Plans the route** from your current skill to your target (up to 300). For every skill point it picks the recipe with the lowest expected gold per point, using the Classic skill-up rule (orange always, yellow and green fall off linearly to grey).
@@ -73,7 +86,7 @@ Its data is in its own saved variables (`ProphetDB`); history recorded by older 
 
 ## Use
 
-1. `/cpath` opens the planner (it also opens beside the auction house).
+1. `/cpath` opens the CraftPath window (`/cpath cooldowns`, `market`, `alts` or `settings` opens a tab; `/cpath classic` opens the old planner).
 2. Choose a profession. Leave **Start from my current skill** ticked, or set From/To.
 3. At the auction house, click **Scan AH prices** (or **Full AH scan**).
 4. The **Sell** button (top row) sets whether the route counts what you get back for the items you make: *off*, *vendor* (default, guaranteed) or *vendor + AH* (careful: auction prices at 20% under the week's low, only for items with 10+ listed). The route then picks recipes by cost after selling, and the Route & shopping tab shows what each step sells back and how this compares with the cheapest route that ignores selling.

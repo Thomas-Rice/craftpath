@@ -506,6 +506,10 @@ local function buildNotes(plan)
   return out
 end
 
+-- The route, shopping list and notes as rows, for the CraftPath window's Levelling tab.
+UI.RouteRows, UI.NoteRows = buildRoute, buildNotes
+UI.LAYOUT, UI.SHOP_LAYOUT = LAYOUT, SHOP_LAYOUT
+
 ---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
@@ -815,7 +819,11 @@ end
 function placeAHButton()
   if not (ahButton and AuctionHouseFrame) then return end
   ahButton:ClearAllPoints()
-  if frame and frame:IsShown() then
+  local hub = ns.Hub and ns.Hub.Frame()
+  if hub and hub:IsShown() then
+    ahButton:SetPoint("TOPLEFT", hub, "BOTTOMLEFT", 0, -2)
+    ahButton:SetText("CraftPath  <<")
+  elseif frame and frame:IsShown() then
     ahButton:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
     ahButton:SetText("CraftPath  <<")
   else
@@ -837,8 +845,14 @@ local function makeAHButton()
   ahButton:SetSize(110, 22)
   ahButton:SetFrameStrata("HIGH")
   ahButton:SetScript("OnClick", function()
-    if not frame then create() end
-    if frame:IsShown() then frame:Hide() else dockToAH(); frame:Show() end
+    -- The CraftPath window, docked beside the auction house on the Levelling tab.
+    if ns.Hub.IsShown() then
+      ns.Hub.Close()
+    else
+      if frame and frame:IsShown() then frame:Hide() end
+      ns.Hub.DockTo(AuctionHouseFrame)
+      ns.Hub.Open("levelling", "route")
+    end
     placeAHButton()
   end)
   ahButton:SetScript("OnEnter", function(self)
@@ -857,14 +871,18 @@ function UI.OnAuctionHouse(open)
   if open then
     makeAHButton()
     if settings().openWithAH then
-      if not frame then create() end
-      dockToAH()
-      frame:Show()
+      ns.Hub.DockTo(AuctionHouseFrame)
+      ns.Hub.Open("levelling", "route")
     end
     placeAHButton()
     ahButton:Show()
   else
     if ahButton then ahButton:Hide() end
+    local hub = ns.Hub and ns.Hub.Frame()
+    if hub and hub:IsShown() and AuctionHouseFrame then
+      local _, rel = hub:GetPoint(1)
+      if rel == AuctionHouseFrame then hub:Hide() end
+    end
     if frame and frame:IsShown() and AuctionHouseFrame then
       -- it was docked to the auction house: close it with it
       local _, rel = frame:GetPoint(1)
@@ -905,6 +923,15 @@ function ns.OnLoaded()
     local when = ns.Timing and ns.Timing.Summary(name)
     if when then
       tooltip:AddDoubleLine("|cff33bbffCraftPath|r cheapest", when, 1, 1, 1, 0.2, 1, 0.2)
+    end
+    -- The market's view: usual price, signal, and its cheap and dear weekdays
+    local m = ns.Market and ns.Market.Item(name)
+    if m and m.usual and m.usual > 0 then
+      local sig = m.signal ~= "" and m.signal and ("  " .. m.signal) or ""
+      tooltip:AddDoubleLine("|cff33bbffCraftPath|r usual", Money(m.usual) .. sig, 1, 1, 1, 1, 1, 1)
+      if m.cheapDay and (m.seen or 0) >= 2 and (m.flipGain or 0) >= 0.08 then
+        tooltip:AddDoubleLine("|cff33bbffCraftPath|r week", "buy " .. m.cheapDay .. ", sell " .. m.dearDay, 1, 1, 1, 0.6, 0.8, 1)
+      end
     end
   end)
 end

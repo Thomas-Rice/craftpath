@@ -103,11 +103,18 @@ local function findOpts()
   }
 end
 
+-- Shown in the old window, or in CraftPath's window (UI/HubTab.lua sets UI.inHub)
+local function visible() return (frame and frame:IsShown()) or UI.inHub end
+local function setStatus(text)
+  if widgets.status then widgets.status:SetText(text) end
+  if UI.onUpdate then UI.onUpdate() end
+end
+
 function UI.Recompute()
-  if not frame or not frame:IsShown() then return end
+  if not visible() then return end
   if computing then return end
   computing = true
-  widgets.status:SetText("Working out today's profits…")
+  setStatus("Working out today's profits…")
   ns.Async("profit", function()
     local list = ns.Profit.Find(findOpts())
     -- For recipes that need more skill: what levelling there costs (planner, without your stock).
@@ -350,19 +357,17 @@ function UI.OreRows()
   return out
 end
 
-function UI.Refresh()
-  if not frame or not frame:IsShown() then return end
+UI.COLS, UI.ROWS_W, UI.SORTS, UI.SORT_LABEL = COLS, ROWS_W, SORTS, SORT_LABEL
+function UI.HasResults() return results ~= nil, computing end
+
+-- Build(): the rows and the status line, for either window. nil rows while working it out.
+function UI.Build()
   local s = settings()
-  widgets.unknown:SetChecked(s.profitUnknown and true or false)
-  widgets.sort:SetText(SORT_LABEL[s.profitSort or "safe"])
-  local scan = ns.db.lastFullScan
   local newest = 0
   for _, e in pairs(ns.db.prices) do if e.t and e.t > newest then newest = e.t end end
   local when = newest > 0 and date("%d %b %H:%M", newest) or "never"
   if not results then
-    widgets.status:SetText(computing and "Working out today's profits…" or "")
-    setRows({})
-    return
+    return nil, computing and "Working out today's profits…" or ""
   end
   local mine, groups = {}, { learn = {}, skill = {}, profession = {} }
   for _, e in ipairs(results) do
@@ -405,9 +410,19 @@ function UI.Refresh()
   section("Learn the recipe: you have the skill", groups.learn)
   section("Level up first, then learn the recipe", groups.skill)
   if s.profitUnknown then section("Professions you don't have", other) end
-  setRows(out)
-  widgets.status:SetText(("Prices from %s.  %d you can craft now, %d to learn, %d after levelling up%s."):format(
-    when, #mine, #groups.learn, #groups.skill, s.profitUnknown and (", " .. #other .. " in other professions") or ""))
+  return out, ("Prices from %s.  %d you can craft now, %d to learn, %d after levelling up%s."):format(
+    when, #mine, #groups.learn, #groups.skill, s.profitUnknown and (", " .. #other .. " in other professions") or "")
+end
+
+function UI.Refresh()
+  if UI.onUpdate then UI.onUpdate() end
+  if not frame or not frame:IsShown() then return end
+  local s = settings()
+  widgets.unknown:SetChecked(s.profitUnknown and true or false)
+  widgets.sort:SetText(SORT_LABEL[s.profitSort or "safe"])
+  local out, status = UI.Build()
+  setRows(out or {})
+  widgets.status:SetText(status)
 end
 
 ---------------------------------------------------------------------------

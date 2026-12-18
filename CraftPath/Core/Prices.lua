@@ -104,7 +104,7 @@ local function isTracked(name)
       end
     end
   end
-  return tracked[name]
+  return tracked[name] or (ns.db and ns.db.watch and ns.db.watch[name]) or nil
 end
 
 -- Every item a recipe uses or makes (and their recipe items): name -> true.

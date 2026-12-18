@@ -30,6 +30,9 @@ def main():
     ns.Shopping.Record("Copper Bar", 5, 100)  # no History to record into: fine
     G.SlashCmdList.CRAFTPATH("")
     G.__runTimers()
+    assert G.CraftPathHub.__shown
+    check_addon.check_layout(G, "CraftPathHub")
+    G.SlashCmdList.CRAFTPATH("classic")
     assert G.CraftPathFrame.__shown
     check_addon.check_layout(G, "CraftPathFrame")
     print("CraftPath alone (no Prophet): OK")

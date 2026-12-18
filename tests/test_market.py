@@ -73,7 +73,46 @@ def test_daily_plan():
     assert headline.startswith("Tue: 1 to sell or list, 2 to buy")
 
 
+def test_addon_data():
+    """The in-game data file loads and CraftPath's Market.lua reads it the same as the dashboard."""
+    import tempfile
+    from lupa.lua51 import LuaRuntime
+    rows = [row('Arcanite "Bar"', now=280000, usual=300000, vsUsual=-0.0667, signal="Buy", cheapDay="Tue",
+                dearDay="Sat", flipGain=0.21, seen=3, wkSun=0.02, wkMon=-0.01, wkTue=-0.08, wkWed=None,
+                wkThu=0.0, wkFri=0.03, wkSat=0.1, bestTime="06:00–09:00")]
+    plan = [{"group": "Buy", "item": 'Arcanite "Bar"', "action": "Buy up to 3", "why": "cheap\ntoday"}]
+    trades = [{"item": "Dreamfoil", "bought": 20, "avgBuy": 4000, "sold": 10, "avgSell": 5000, "profit": 9000,
+               "unsold": 10, "now": 4500, "unsoldGain": 2750}]
+    built = int(time.time())
+    with tempfile.TemporaryDirectory() as d:
+        n = md.write_addon_data(d, built, "Tue: 1 to buy", plan, rows,
+                                {'Arcanite "Bar"': [None, 290000, None, 280000]}, 20000, {"Dreamfoil"}, trades)
+        assert n == 1
+        toc = open(os.path.join(d, "_CraftPathMarket.toc"), encoding="utf-8").read()
+        assert "## Interface:" in toc and toc.strip().endswith("Data.lua")
+        src = open(os.path.join(d, "Data.lua"), encoding="utf-8").read()
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(src)
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "CraftPath", "Core", "Market.lua"), encoding="utf-8") as fh:
+        market = fh.read()
+    lua.execute("time = os.time; date = os.date; wipe = function(t) for k in pairs(t) do t[k] = nil end return t end; ns = { db = { watch = {}, prices = {}, history = {} }, Fire = function() end, On = function() end, Listen = function() end, Prices = {} }")
+    lua.eval("function(src) return loadstring(src, '@Market.lua') end")(market)("CraftPath", lua.globals().ns)
+    M = lua.globals().ns.Market
+    r = M.Item('Arcanite "Bar"')
+    assert r.source == "dashboard" and r.now == 280000 and r.usual == 300000 and r.signal == "Buy"
+    assert r.cheapDay == "Tue" and r.bestTime == "06:00–09:00" and abs(r.flipGain - 0.21) < 1e-9
+    assert r.wk[3] == -0.08 and r.wk[4] is None  # Sun=1: Tue is 3; Wed had no data
+    days = [(r.days[i][1], r.days[i][2]) for i in range(1, len(r.days) + 1)]
+    assert days == [(19998, 290000), (20000, 280000)], days
+    p, headline, src_ = M.Plan()
+    assert p[1].item == 'Arcanite "Bar"' and p[1].why == "cheap\ntoday" and headline == "Tue: 1 to buy"
+    assert M.IsWatched("Dreamfoil")
+    assert lua.globals().CraftPathMarketData.trades[1].unsoldGain == 2750
+
+
 if __name__ == "__main__":
     test_merge_ledgers()
     test_daily_plan()
+    test_addon_data()
     print("Daily plan tests passed.")

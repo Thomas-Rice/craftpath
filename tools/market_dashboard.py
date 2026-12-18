@@ -84,6 +84,16 @@ def read_craftpath(path):
     return prices, history, timing, ids
 
 
+def read_cp_watch(path):
+    """The watchlist kept in game: (watched names, names unwatched in game)."""
+    from lupa.lua51 import lua_type
+    _, db = lua_table(path, "CraftPathDB")
+    watch = to_py(lua_type, db["watch"]) if db["watch"] else {}
+    unwatch = to_py(lua_type, db["unwatch"]) if db["unwatch"] else {}
+    return ({n for n, on in (watch or {}).items() if on} if isinstance(watch, dict) else set(),
+            set(unwatch) if isinstance(unwatch, dict) else set())
+
+
 def read_tsm_app(path, realm):
     """{kind: {"t": downloadTime, "rows": {itemId: {field: value}}}} for the realm and region."""
     with open(path, encoding="utf-8") as fh:
@@ -386,6 +396,76 @@ def load_json(path, default):
     return default
 
 
+def lua_value(v):
+    """A Python value as Lua source (None becomes false so arrays keep their length)."""
+    if v is None:
+        return "false"
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return repr(round(v, 4))
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "") + '"'
+    if isinstance(v, (list, tuple)):
+        return "{" + ",".join(lua_value(x) for x in v) + "}"
+    if isinstance(v, dict):
+        return "{" + ",".join("[" + lua_value(str(k)) + "]=" + lua_value(x) for k, x in v.items()) + "}"
+    raise TypeError(type(v))
+
+
+# The short field names CraftPath's Core/Market.lua reads (FIELDS there)
+ADDON_FIELDS = {"now": "n", "usual": "u", "vsUsual": "v", "low14": "l", "high14": "h", "chg1d": "d1", "chg7d": "d7",
+                "signal": "s", "falling": "fa", "note": "no", "soldPerDay": "sp", "held": "ho", "heldValue": "hv",
+                "cheapDay": "cd", "dearDay": "dd", "cheapPct": "cp", "dearPct": "dp", "flipGain": "fg", "seen": "se",
+                "bestTime": "bt", "bestPct": "bp"}
+ADDON_HISTORY_DAYS = 60
+
+
+def write_addon_data(folder, built, headline, plan, rows, hist_series, last_day, watch, trade_rows):
+    """The market data as a tiny addon (_CraftPathMarket) so CraftPath's Market tab can show it in game.
+    WoW only reads addon files at login or /reload, so the data is as fresh as the last update before that."""
+    os.makedirs(folder, exist_ok=True)
+    items = {}
+    for r in rows:
+        e = {short: r.get(long) for long, short in ADDON_FIELDS.items() if r.get(long) not in (None, "", False, 0)
+             or long in ("now", "usual")}
+        e["wk"] = [r.get("wk" + DAY_NAMES[w]) for w in range(1, 8)]
+        if not any(x is not None for x in e["wk"]):
+            del e["wk"]
+        series = hist_series.get(r["item"])
+        if series:
+            hd = [int(x) if x else None for x in series[-ADDON_HISTORY_DAYS:]]
+            while hd and hd[0] is None:
+                hd.pop(0)
+            if hd:
+                e["hd"] = hd
+        items[r["item"]] = e
+    data = {
+        "v": 1, "built": built, "histDay": last_day, "headline": headline,
+        "plan": [{"g": p["group"], "i": p["item"], "a": p["action"], "w": p["why"]} for p in plan],
+        "watch": sorted(watch),
+        "trades": [{k: t.get(k) for k in ("item", "bought", "avgBuy", "sold", "avgSell", "profit", "unsold", "now",
+                                          "unsoldGain")} for t in trade_rows[:200]],
+        "items": items,
+    }
+    toc = ("## Interface: 16001, 120100\n## Title: CraftPath Market data\n"
+           "## Notes: Written by the market dashboard's scheduled update. CraftPath's Market tab reads it.\n"
+           "## Author: CraftPath\n## Version: %s\n\nData.lua\n"
+           % time.strftime("%Y.%m.%d.%H%M", time.gmtime(built)))
+    lua = ("-- Written by tools/market_dashboard.py at %s. Don't edit: the next update replaces it.\n"
+           "CraftPathMarketData = %s\n" % (time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(built)), lua_value(data)))
+    for name, text in (("_CraftPathMarket.toc", toc), ("Data.lua", lua)):
+        path = os.path.join(folder, name)
+        with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(path + ".tmp", path)
+    return len(items)
+
+
 def save_json(path, data):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -543,6 +623,14 @@ def build(args):
     hist = load_json(os.path.join(args.state, "history.json"), {"items": {}})["items"]
     intra = load_json(os.path.join(args.state, "intraday.json"), {"items": {}})["items"]
     watch = load_json(args.watch, []) if args.watch else []
+    # ... plus what you watch in game (CraftPath's Market tab), less what you unwatched there
+    try:
+        cp_watch, cp_unwatch = read_cp_watch(args.cp)
+    except Exception:
+        cp_watch, cp_unwatch = set(), set()
+    watch = sorted((set(watch) - cp_unwatch) | cp_watch)
+    if args.watch_out:
+        save_json(args.watch_out, watch)
 
     prices, cp_hist, cp_timing, ids = read_craftpath(args.cp)
     name_of = {}
@@ -781,7 +869,10 @@ def build(args):
                                     "Buy: Buy signals on busy markets, or weekly flips whose cheap day is today. "
                                     "Your positions: what you bought and still hold. Avoid: watched items that are "
                                     "dear, falling or waiting for a new price."}]})
-    print(json.dumps({"rows": len(rows), "timingRows": len(timing_rows), "historyItems": len(hist_out),
+    addon_items = 0
+    if args.addon_out:
+        addon_items = write_addon_data(args.addon_out, now, headline, plan, rows, hist_out, today, watch, trade_rows)
+    print(json.dumps({"addonItems": addon_items, "rows": len(rows), "timingRows": len(timing_rows), "historyItems": len(hist_out),
                       "intradayItems": len(intra_out), "stateItems": len(hist), "built": stamp,
                       "trades": len(trade_rows), "plan": len(plan), "headline": headline,
                       "tsmData": realm["t"]}))
@@ -797,6 +888,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--watch")
     ap.add_argument("--realm", default="PvP-Horde")
+    ap.add_argument("--addon-out", help="folder for the _CraftPathMarket addon (Interface/AddOns/_CraftPathMarket)")
+    ap.add_argument("--watch-out", help="write the merged watchlist (file + in game) here")
     build(ap.parse_args(argv))
 
 

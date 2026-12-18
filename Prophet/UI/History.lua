@@ -234,7 +234,7 @@ local function itemRows(s)
     out[#out + 1] = {
       e.name, e.made > 0 and tostring(e.made) or "", e.bought > 0 and tostring(e.bought) or "",
       e.sold > 0 and tostring(e.sold) or "", short(e.unitCost), e.unitSale and short(e.unitSale) or "—",
-      e.profit and signed(e.profit) or "—", tip = itemTip(e),
+      e.profit and signed(e.profit) or "—", tip = itemTip(e), item = e.name,
     }
   end
   if #s.list == 0 then out[#out + 1] = { "|cff999999Nothing recorded in this period yet.|r" } end
@@ -284,7 +284,7 @@ local function tradeRows(list)
     out[#out + 1] = {
       e.name, e.bought > 0 and tostring(e.bought) or "", e.avgBuy and short(e.avgBuy) or "—",
       e.sold > 0 and tostring(e.sold) or "", e.avgSell and short(e.avgSell) or "—",
-      e.profit and signed(e.profit) or "—", unsold, tip = tradeTip(e),
+      e.profit and signed(e.profit) or "—", unsold, tip = tradeTip(e), item = e.name,
     }
   end
   if #list == 0 then
@@ -311,14 +311,35 @@ local function historyRows(events)
     out[#out + 1] = {
       date("%d %b %H:%M", ev.t), KIND_LABEL[ev.k] or ev.k,
       ev.k == "skill" and (ev.n .. " " .. (ev.from or ev.q - 1) .. " → " .. ev.q) or ev.n,
-      ev.k ~= "skill" and tostring(ev.q) or "", gold, tip = tip,
+      ev.k ~= "skill" and tostring(ev.q) or "", gold, tip = tip, item = ev.k ~= "skill" and ev.k ~= "train" and ev.n or nil,
     }
   end
   if #events == 0 then out[#out + 1] = { "|cff999999Nothing recorded in this period yet.|r" } end
   return out
 end
 
+UI.LAYOUTS, UI.ROWS_W, UI.PERIODS, UI.PERIOD_LABEL = LAYOUTS, ROWS_W, PERIODS, PERIOD_LABEL
+
+-- Build(which): rows, their layout and the status line for one view, for either window.
+function UI.Build(which)
+  local s = settings()
+  local events = ns.Ledger.Events(since(), s.ledgerMine)
+  local sum = ns.Ledger.Summarise(events)
+  if which == "trades" then
+    local list = ns.Ledger.Trades(since())
+    local data, total, open = tradeRows(list)
+    return data, LAYOUTS.trades, ("%s: %d items traded.  Profit on sales %s,  unsold worth %s more than you paid."):format(
+      PERIOD_LABEL[s.ledgerPeriod or "week"], #list, signed(total), signed(open))
+  end
+  local status = ("%s: %d events.  Net %s,  crafting profit %s."):format(
+    PERIOD_LABEL[s.ledgerPeriod or "week"], #events, signed(sum.net), signed(sum.craftProfit))
+  if which == "items" then return itemRows(sum), LAYOUTS.items, status end
+  if which == "history" then return historyRows(events), LAYOUTS.history, status end
+  return summaryRows(sum), LAYOUTS.summary, status
+end
+
 function UI.Refresh()
+  if UI.onUpdate then UI.onUpdate() end
   if not frame or not frame:IsShown() then return end
   local s = settings()
   widgets.period:SetText(PERIOD_LABEL[s.ledgerPeriod or "week"])
@@ -326,21 +347,9 @@ function UI.Refresh()
   for k, b in pairs(widgets.tabs) do
     if b.LockHighlight then if k == view then b:LockHighlight() else b:UnlockHighlight() end end
   end
-  local events = ns.Ledger.Events(since(), s.ledgerMine)
-  local sum = ns.Ledger.Summarise(events)
-  if view == "trades" then
-    local list = ns.Ledger.Trades(since())
-    local data, total, open = tradeRows(list)
-    setRows(data, LAYOUTS.trades)
-    widgets.status:SetText(("%s: %d items traded.  Profit on sales %s,  unsold worth %s more than you paid."):format(
-      PERIOD_LABEL[s.ledgerPeriod or "week"], #list, signed(total), signed(open)))
-    return
-  end
-  if view == "items" then setRows(itemRows(sum), LAYOUTS.items)
-  elseif view == "history" then setRows(historyRows(events), LAYOUTS.history)
-  else setRows(summaryRows(sum), LAYOUTS.summary) end
-  widgets.status:SetText(("%s: %d events.  Net %s,  crafting profit %s."):format(
-    PERIOD_LABEL[s.ledgerPeriod or "week"], #events, signed(sum.net), signed(sum.craftProfit)))
+  local data, layout, status = UI.Build(view)
+  setRows(data, layout)
+  widgets.status:SetText(status)
 end
 
 ---------------------------------------------------------------------------
