@@ -7,7 +7,7 @@
 --     sections = { { id = "today", label = "Craft today", count = function() return 3 end } },  -- optional
 --     build = function(content) ... end,         -- once, the first time it's shown
 --     show = function(sectionId, content) ... end, -- every time it's shown or a section is picked
---     hide = function() end, badge = function() return 2 end, status = function() return "..." end,
+--     iconOnly = true (a tab with just its icon), hide = function() end, badge = function() return 2 end, status = function() return "..." end,
 --     search = function(text) end,               -- the header's search box goes to this module
 --   })
 
@@ -16,7 +16,7 @@ local K = ns.Kit
 local Hub = { modules = {}, order = {} }
 ns.Hub = Hub
 
-local HEADER_H, TABS_H, FOOTER_H, SIDEBAR_W = 58, 28, 22, 176
+local HEADER_H, TABS_H, FOOTER_H, SIDEBAR_W = 62, 32, 22, 186
 local DEFAULT_W, DEFAULT_H, MIN_W, MIN_H = 940, 620, 780, 480
 local frame, header, tabBar, sidebar, body, footer
 local tabButtons, sideButtons, contents = {}, {}, {}
@@ -103,17 +103,24 @@ function Hub.BuildTabs()
   for _, m in ipairs(Hub.order) do
     local b = tabButtons[m.id]
     if not b then
-      b = K.Button(tabBar, m.title, 100, function() Hub.Select(m.id) end, m.title, m.tip, { icon = m.icon, tab = true, h = TABS_H })
+      b = K.Tab(tabBar, m.title, m.icon, function() Hub.Select(m.id) end, m.title, m.tip, TABS_H)
       tabButtons[m.id] = b
     end
-    local w = math.max(84, 40 + 7 * #m.title + (m.badge and 22 or 0))
-    b:SetWidth(w)
+    local w
+    if m.iconOnly then
+      b:SetLabel("")
+      b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER")
+      w = TABS_H + 8
+      b:SetWidth(w)
+    else
+      b:SetLabel(tabLabel(m))
+      w = b:FitWidth(84)
+    end
     b:ClearAllPoints()
     b:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", x, 0)
-    b:SetLabel(tabLabel(m))
     b:SetActive(m.id == current)
     b:Show()
-    x = x + w + 4
+    x = x + w + 5
   end
 end
 
@@ -143,27 +150,33 @@ local function buildSidebar(m)
     local b = sideButtons[i]
     if not b then
       b = CreateFrame("Button", nil, sidebar)
-      b:SetHeight(24)
+      b:SetHeight(28)
       b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
       b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetWidth(3)
       b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT")
       b.bar:SetColorTexture(unpack(K.C.gold))
-      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 8, 0)
+      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(20, 20); b.icon:SetPoint("LEFT", 9, 0)
       if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-      b.text = K.Text(b, "normal"); b.text:SetPoint("LEFT", b.icon, "RIGHT", 7, 0); b.text:SetPoint("RIGHT", b, "RIGHT", -34, 0)
-      b.count = K.Text(b, "small", K.C.mute); b.count:SetPoint("RIGHT", -8, 0); b.count:SetJustifyH("RIGHT")
-      b:SetScript("OnEnter", function(self) if not self.on then self.bg:SetColorTexture(unpack(K.C.hover)) end end)
+      b.text = K.Text(b, "normal"); b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.text:SetPoint("RIGHT", b, "RIGHT", -36, 0)
+      b.count = K.Text(b, "small", K.C.mute); b.count:SetPoint("RIGHT", -9, 0); b.count:SetJustifyH("RIGHT")
+      b:SetScript("OnEnter", function(self)
+        if not self.on then K.Gradient(self.bg, "HORIZONTAL", K.A(K.C.gold, 0.10), K.A(K.C.gold, 0.02)) end
+      end)
       b:SetScript("OnLeave", function(self) if not self.on then self.bg:SetColorTexture(0, 0, 0, 0) end end)
       sideButtons[i] = b
     end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, -40 - (i - 1) * 26)
+    b:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 6, -48 - (i - 1) * 30)
     b:SetPoint("RIGHT", sidebar, "RIGHT", -6, 0)
     b.icon:SetTexture(s.icon or m.icon)
     b.text:SetText(s.label)
     b.count:SetText(sectionCount(s))
     b.on = s.id == sel
-    b.bg:SetColorTexture(unpack(b.on and K.C.sel or { 0, 0, 0, 0 }))
+    if b.on then
+      K.Gradient(b.bg, "HORIZONTAL", K.A(K.C.gold, 0.22), K.A(K.C.gold, 0.03))
+    else
+      b.bg:SetColorTexture(0, 0, 0, 0)
+    end
     b.bar:SetShown(b.on)
     b.text:SetTextColor(unpack(b.on and K.C.gold or K.C.text))
     b:SetScript("OnClick", function() Hub.Select(m.id, s.id) end)
@@ -257,14 +270,35 @@ local function create()
   header:RegisterForDrag("LeftButton")
   header:SetScript("OnDragStart", function() frame:StartMoving() end)
   header:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
-  local ring = K.Frame(header, K.C.bg, K.C.gold)
-  ring:SetSize(40, 40)
-  ring:SetPoint("LEFT", 10, 0)
+  -- a wash of the accent colour from the left, and a bright line along the foot
+  local tint = header:CreateTexture(nil, "BACKGROUND", nil, 2)
+  tint:SetPoint("TOPLEFT", 1, -1); tint:SetPoint("BOTTOMRIGHT", -1, 1)
+  K.Gradient(tint, "HORIZONTAL", K.A(K.C.gold, 0.16), K.A(K.C.gold, 0))
+  local foot = K.FadeLine(header, K.C.gold)
+  foot:SetHeight(2)
+  foot:SetPoint("BOTTOMLEFT", 1, 0); foot:SetPoint("BOTTOMRIGHT", -1, 0)
+  -- round emblem in an accent ring
+  local ring = CreateFrame("Frame", nil, header)
+  ring:SetSize(44, 44)
+  ring:SetPoint("LEFT", 12, 0)
+  local function round(t)
+    if ring.CreateMaskTexture and t.AddMaskTexture then
+      local m = ring:CreateMaskTexture()
+      m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      m:SetAllPoints(t)
+      t:AddMaskTexture(m)
+    end
+  end
+  local disc = ring:CreateTexture(nil, "BACKGROUND")
+  disc:SetAllPoints()
+  disc:SetColorTexture(unpack(K.C.gold))
+  round(disc)
   local emblem = ring:CreateTexture(nil, "ARTWORK")
-  emblem:SetPoint("TOPLEFT", 3, -3)
-  emblem:SetPoint("BOTTOMRIGHT", -3, 3)
+  emblem:SetPoint("TOPLEFT", 2.5, -2.5)
+  emblem:SetPoint("BOTTOMRIGHT", -2.5, 2.5)
   emblem:SetTexture("Interface\\Icons\\Trade_Engineering")
   if emblem.SetTexCoord then emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  round(emblem)
   local title = K.Text(header, "title", K.C.title)
   title:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -2)
   title:SetText("CraftPath")
@@ -292,8 +326,8 @@ local function create()
 
   -- Tabs
   tabBar = CreateFrame("Frame", nil, frame)
-  tabBar:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 9, -6)
-  tabBar:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -9, -6)
+  tabBar:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 9, -8)
+  tabBar:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -9, -8)
   tabBar:SetHeight(TABS_H)
   local tabLine = K.Fill(frame, K.C.line)
   tabLine:SetHeight(K.Px())
@@ -306,15 +340,15 @@ local function create()
   sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 10, FOOTER_H + 6)
   sidebar:SetWidth(SIDEBAR_W)
   sidebar.icon = sidebar:CreateTexture(nil, "ARTWORK")
-  sidebar.icon:SetSize(22, 22)
+  sidebar.icon:SetSize(28, 28)
   sidebar.icon:SetPoint("TOPLEFT", 10, -9)
   if sidebar.icon.SetTexCoord then sidebar.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-  sidebar.title = K.Text(sidebar, "normal", K.C.gold)
+  sidebar.title = K.Text(sidebar, "large", K.C.gold)
   sidebar.title:SetPoint("LEFT", sidebar.icon, "RIGHT", 8, 0)
   sidebar.title:SetPoint("RIGHT", sidebar, "RIGHT", -8, 0)
   local sideLine = K.FadeLine(sidebar)
-  sideLine:SetPoint("TOPLEFT", 8, -36)
-  sideLine:SetPoint("TOPRIGHT", -8, -36)
+  sideLine:SetPoint("TOPLEFT", 8, -42)
+  sideLine:SetPoint("TOPRIGHT", -8, -42)
 
   body = CreateFrame("Frame", nil, frame)
   body:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 10, 0)

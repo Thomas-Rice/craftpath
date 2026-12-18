@@ -154,6 +154,22 @@ function K.Fill(parent, color, layer)
   return t
 end
 
+-- Gradient(texture, "HORIZONTAL" or "VERTICAL", fromColor, toColor): a two-colour fill,
+-- on any client (falls back to the first colour).
+function K.Gradient(t, orient, c1, c2)
+  t:SetColorTexture(1, 1, 1, 1)
+  local a1, a2 = c1[4] or 1, c2[4] or 1
+  local ok = CreateColor and pcall(t.SetGradient, t, orient, CreateColor(c1[1], c1[2], c1[3], a1), CreateColor(c2[1], c2[2], c2[3], a2))
+  if not ok and t.SetGradientAlpha then
+    ok = pcall(t.SetGradientAlpha, t, orient, c1[1], c1[2], c1[3], a1, c2[1], c2[2], c2[3], a2)
+  end
+  if not ok then t:SetColorTexture(c1[1], c1[2], c1[3], a1) end
+  return t
+end
+
+-- A colour with a new alpha: K.A(K.C.gold, 0.3)
+function K.A(c, a) return { c[1], c[2], c[3], a } end
+
 -- A line that fades out to the right, under or beside a heading.
 function K.FadeLine(parent, color)
   local t = parent:CreateTexture(nil, "ARTWORK")
@@ -244,6 +260,65 @@ function K.Button(parent, label, w, onClick, tipTitle, tipLines, opts)
   b:SetScript("OnDisable", look)
   b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
   if tipTitle then K.Tip(b, tipTitle, tipLines) end
+  look(b)
+  return b
+end
+
+-- K.Tab(parent, label, icon, onClick): a window tab (OneForAll style). The chosen tab is
+-- lighter, edged in the accent colour, with a glowing line along its foot.
+-- tab:SetActive(on), tab:SetLabel(text), tab:FitWidth() sizes it to its label.
+function K.Tab(parent, label, icon, onClick, tipTitle, tipLines, h)
+  h = h or 30
+  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  b:SetHeight(h)
+  K.Skin(b, K.C.panel, K.C.line)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(h - 12, h - 12)
+  b.icon:SetPoint("LEFT", 10, 0)
+  if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  b.icon:SetTexture(icon)
+  b.icon:SetShown(icon ~= nil)
+  local fs = K.Text(b, "normal")
+  fs:SetPoint("LEFT", icon and b.icon or b, icon and "RIGHT" or "LEFT", icon and 7 or 12, 0)
+  b.label = fs
+  -- the glow under the chosen tab: a bright line and a soft fade up into the tab
+  b.glow = b:CreateTexture(nil, "ARTWORK")
+  b.glow:SetPoint("BOTTOMLEFT", 1, 1); b.glow:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.glow:SetHeight(h * 0.55)
+  b.foot = b:CreateTexture(nil, "OVERLAY")
+  b.foot:SetPoint("BOTTOMLEFT", 6, 1); b.foot:SetPoint("BOTTOMRIGHT", -6, 1)
+  b.foot:SetHeight(2)
+  local function look(self)
+    local hover = self.__hover
+    if self.active then
+      self:SetBackdropColor(unpack(K.C.box)); self:SetBackdropBorderColor(unpack(K.C.gold))
+      fs:SetTextColor(unpack(K.C.gold))
+      K.Gradient(self.glow, "VERTICAL", K.A(K.C.gold, 0.22), K.A(K.C.gold, 0))
+      self.foot:SetColorTexture(unpack(K.C.gold))
+      self.glow:Show(); self.foot:Show()
+      self.icon:SetDesaturated(false); self.icon:SetAlpha(1)
+    else
+      self:SetBackdropColor(unpack(hover and K.C.hover or K.C.panel))
+      self:SetBackdropBorderColor(unpack(hover and K.C.goldDim or K.C.line))
+      fs:SetTextColor(unpack(hover and K.C.strong or K.C.text))
+      self.glow:Hide(); self.foot:Hide()
+      self.icon:SetDesaturated(not hover); self.icon:SetAlpha(hover and 1 or 0.8)
+    end
+  end
+  function b:SetActive(on) self.active = on and true or false; look(self) end
+  function b:SetLabel(t) fs:SetText(t) end
+  function b:FitWidth(min)
+    local tw = fs.GetStringWidth and fs:GetStringWidth()
+    if type(tw) ~= "number" or tw <= 0 then tw = 7.5 * #(fs:GetText() or "") end
+    local w = math.max(min or 70, math.floor(tw + (icon and h + 14 or 24) + 0.5))
+    self:SetWidth(w)
+    return w
+  end
+  b:SetScript("OnEnter", function(self) self.__hover = true; look(self) end)
+  b:SetScript("OnLeave", function(self) self.__hover = false; look(self) end)
+  b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
+  if tipTitle then K.Tip(b, tipTitle, tipLines) end
+  b:SetLabel(label or "")
   look(b)
   return b
 end

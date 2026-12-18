@@ -130,7 +130,7 @@ local function modulesRows()
 end
 
 Hub.RegisterModule({
-  id = "settings", title = "Settings", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 99,
+  id = "settings", title = "Settings", icon = "Interface\\Icons\\INV_Misc_Gear_01", order = 99, iconOnly = true,
   sections = {
     { id = "general", label = "General", icon = "Interface\\Icons\\INV_Misc_Gear_01" },
     { id = "alerts", label = "Cooldown alerts", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
