@@ -26,7 +26,7 @@ local DEFAULTS = {
     profession = "Engineering",
     from = 1, to = 300, useMySkill = true, capToLevel = true,
     allowRecipeItems = true, allowFavor = true, spec = "none", overtimeRank = 0,
-    theme = "light", cdAlerts = true, cdToast = true, cdSound = true, cdAlts = true,
+    look = "dark", cdAlerts = true, cdToast = true, cdSound = true, cdAlts = true,
     openWithAH = false, tooltip = true, maxOverPct = 25, craftHelper = true, useOwned = true, markBags = true,
     profitUnknown = false, profitSort = "safe", -- kept for older Prophet data; Prophet has its own now
     resale = "vendor", -- selling what you craft while levelling: "off", "vendor", or "auction" (vendor + AH)

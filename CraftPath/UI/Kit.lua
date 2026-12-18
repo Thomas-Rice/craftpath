@@ -1,4 +1,4 @@
--- CraftPath: the shared look. Two themes: "light" (the default: white and light-grey panels,
+-- CraftPath: the shared look. Two themes: "dark" (the default, dark panels with gold) and "light" (soft grey panels,
 -- near-black text, blue highlights, a clean sans-serif font with no shadows) and "dark"
 -- (dark panels with gold). Flat buttons, switches, headings, figure boxes and a fast list.
 -- Every tab in the CraftPath window is built from these, and other addons can use them too
@@ -42,7 +42,7 @@ K.THEMES = {
 }
 
 K.C, K.HEX = {}, {}
-K.theme = "light"
+K.theme = "dark"
 
 -- Colour codes the older lists use, mapped to the theme (white text on a white panel would vanish).
 local RECOLOR = {
@@ -82,10 +82,10 @@ function K.ApplyTheme(name)
     end
   end
 end
-K.ApplyTheme("light")
+K.ApplyTheme("dark")
 -- The saved choice (Settings): frames are built after login, so they all get it.
 ns.On("ADDON_LOADED", function()
-  if ns.db and ns.db.settings then K.ApplyTheme(ns.db.settings.theme or "light") end
+  if ns.db and ns.db.settings then K.ApplyTheme(ns.db.settings.look or "dark") end
 end)
 
 -- Crisp lines: the size of one screen pixel in the window's units, so borders and dividers

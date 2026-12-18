@@ -2,7 +2,7 @@
 ## Title: CraftPath
 ## Notes: Your professions in one window: the cheapest way to level from live auction prices, cooldowns on every character with alerts, the market (what to buy and sell, and when), and room for companion addons (Prophet, AltStock). Also the shared core other addons use.
 ## Author: Thomas Rice
-## Version: 1.0.3
+## Version: 1.0.4
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, _CraftPathMarket
 ## SavedVariables: CraftPathDB
 ## IconTexture: Interface\Icons\Trade_Engineering

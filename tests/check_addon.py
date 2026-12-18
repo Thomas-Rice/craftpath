@@ -1250,17 +1250,18 @@ def main():
     # ---- Window size and text size ----
     ns.Hub.SetScale(1.25)
     assert ns.Kit.scale == 1.25 and ns.db.settings.hubScale == 1.25
-    ns.db.settings.textSize = "huge"; ns.Kit.ApplyTheme("light")
+    ns.db.settings.textSize = "huge"; ns.Kit.ApplyTheme("dark")
     ns.Hub.Select("settings", "general"); ns.Hub.Refresh()
     check_layout(G, "CraftPathHub")
-    ns.Hub.SetScale(1); ns.db.settings.textSize = None; ns.Kit.ApplyTheme("light")
+    ns.Hub.SetScale(1); ns.db.settings.textSize = None; ns.Kit.ApplyTheme("dark")
     assert ns.Kit.Px() > 0
 
-    # ---- Themes: light (default) and dark both draw ----
-    assert (ns.db.settings.theme or "light") == "light"
+    # ---- Themes: dark (default) and light both draw ----
+    assert ns.db.settings.look == "dark" and ns.Kit.theme == "dark"
     ns.Kit.ApplyTheme("dark")
     assert ns.Kit.C.bg is not None
     ns.Kit.ApplyTheme("light")
+    ns.Kit.ApplyTheme("dark")
     G.SlashCmdList.CRAFTPATH("")
     assert not hub.__shown
 

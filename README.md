@@ -6,7 +6,7 @@ Starting with **Engineering** and **Blacksmithing**. A companion website showing
 
 ## The CraftPath window (1.0)
 
-One window for all your professions, opened with `/cpath`, the minimap button or the button beside the auction house. It uses a light theme by default; a dark theme is in Settings.
+One window for all your professions, opened with `/cpath`, the minimap button or the button beside the auction house. It uses a dark theme with gold by default; a light theme is in Settings.
 
 - **Levelling**: the cheapest route and shopping list (everything below).
 - **Profit** (with Prophet): what to craft today for a profit, plus your history and trades.
