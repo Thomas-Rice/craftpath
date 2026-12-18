@@ -231,7 +231,10 @@ end
 
 local function create()
   currentSection = db().sections or currentSection
+  -- Settings "Window size": set first, so borders come out one screen pixel wide
+  K.scale = (ns.db.settings and ns.db.settings.hubScale) or 1
   frame = K.Frame(UIParent, K.C.bg, K.C.edge, "CraftPathHub")
+  frame:SetScale(K.scale)
   frame:SetSize(savedSize())
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("HIGH")
@@ -293,7 +296,7 @@ local function create()
   tabBar:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -9, -6)
   tabBar:SetHeight(TABS_H)
   local tabLine = K.Fill(frame, K.C.line)
-  tabLine:SetHeight(1)
+  tabLine:SetHeight(K.Px())
   tabLine:SetPoint("TOPLEFT", tabBar, "BOTTOMLEFT", -9, 0)
   tabLine:SetPoint("TOPRIGHT", tabBar, "BOTTOMRIGHT", 9, 0)
 
@@ -400,6 +403,13 @@ function Hub.DockTo(other)
 end
 
 function Hub.Close() if frame then frame:Hide() end end
+
+-- SetScale(1.1): the window's size (Settings). Borders sharpen fully after a reload.
+function Hub.SetScale(v)
+  ns.db.settings.hubScale = v
+  K.scale = v
+  if frame then frame:SetScale(v) end
+end
 
 ---------------------------------------------------------------------------
 -- Minimap button (drag it around the minimap; right-click for settings)

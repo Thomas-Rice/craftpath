@@ -1247,6 +1247,15 @@ def main():
     lua.execute("CraftPathMarketData = nil")
     ns.Market.Forget() if ns.Market.Forget else None
 
+    # ---- Window size and text size ----
+    ns.Hub.SetScale(1.25)
+    assert ns.Kit.scale == 1.25 and ns.db.settings.hubScale == 1.25
+    ns.db.settings.textSize = "huge"; ns.Kit.ApplyTheme("light")
+    ns.Hub.Select("settings", "general"); ns.Hub.Refresh()
+    check_layout(G, "CraftPathHub")
+    ns.Hub.SetScale(1); ns.db.settings.textSize = None; ns.Kit.ApplyTheme("light")
+    assert ns.Kit.Px() > 0
+
     # ---- Themes: light (default) and dark both draw ----
     assert (ns.db.settings.theme or "light") == "light"
     ns.Kit.ApplyTheme("dark")

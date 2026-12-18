@@ -19,13 +19,14 @@ end
 -- Each theme: text colours as hex (also used inline), surfaces as { r, g, b, a }.
 K.THEMES = {
   light = {
-    hex = { gold = "0071e3", goldDim = "7fb0ea", text = "1d1d1f", strong = "000000", mute = "6e6e73", white = "1d1d1f",
-      green = "248a3d", red = "d70015", orange = "c35a00", purple = "8944ab", blue = "0071e3", onAccent = "ffffff",
-      sub = "6e6e73", edge = "d1d1d6", title = "1d1d1f" },
-    goldLine = { 0.82, 0.82, 0.85, 1 },
-    bg = { 0.961, 0.961, 0.969, 0.98 }, header = { 1, 1, 1, 1 }, panel = { 0.933, 0.933, 0.945, 1 },
-    box = { 1, 1, 1, 1 }, button = { 1, 1, 1, 1 }, line = { 0.835, 0.835, 0.855, 1 },
-    hover = { 0.925, 0.945, 0.985, 1 }, sel = { 0.878, 0.922, 0.988, 1 }, stripe = { 0, 0, 0, 0.022 },
+    hex = { gold = "0071e3", goldDim = "7fb0ea", text = "1d1d1f", strong = "000000", mute = "5e5e63", white = "1d1d1f",
+      green = "1f7a35", red = "c4000f", orange = "b05000", purple = "7d3ba0", blue = "0066cc", onAccent = "ffffff",
+      sub = "636366", edge = "b9b9c0", title = "1d1d1f" },
+    -- Soft greys (macOS window greys), not white: easier on the eyes next to the game.
+    goldLine = { 0.74, 0.74, 0.77, 1 },
+    bg = { 0.886, 0.886, 0.902, 1 }, header = { 0.925, 0.925, 0.937, 1 }, panel = { 0.851, 0.851, 0.871, 1 },
+    box = { 0.945, 0.945, 0.953, 1 }, button = { 0.953, 0.953, 0.961, 1 }, line = { 0.725, 0.725, 0.753, 1 },
+    hover = { 0.82, 0.871, 0.953, 1 }, sel = { 0.769, 0.843, 0.953, 1 }, stripe = { 0, 0, 0, 0.04 },
     shadow = false, font = "Fonts\\ARIALN.TTF",
   },
   dark = {
@@ -50,7 +51,14 @@ local RECOLOR = {
 }
 
 -- Fonts: our own font objects, so the light theme can use a plain sans-serif with no shadow.
-local SIZES = { small = 11, normal = 13, large = 16, title = 20 }
+local SIZES = { small = 12, normal = 14, large = 17, title = 21 }
+-- Settings "Text size": added to every size
+K.TEXT_SIZES = { { "small", "Smaller", -1 }, { "normal", "Normal", 0 }, { "large", "Larger", 1 }, { "huge", "Largest", 2 } }
+local function textBump()
+  local want = ns.db and ns.db.settings and ns.db.settings.textSize or "normal"
+  for _, t in ipairs(K.TEXT_SIZES) do if t[1] == want then return t[3] end end
+  return 0
+end
 local BASE = { small = "GameFontHighlightSmall", normal = "GameFontHighlight", large = "GameFontHighlightLarge", title = "GameFontNormalLarge" }
 K.FONT = {}
 
@@ -66,7 +74,7 @@ function K.ApplyTheme(name)
     if obj and obj.SetFont then
       local base = _G[BASE[size]]
       local path, _, flags = base and base.GetFont and base:GetFont()
-      obj:SetFont(t.font or path or "Fonts\\FRIZQT__.TTF", t.font and px + 1 or px, t.font and "" or (flags or ""))
+      obj:SetFont(t.font or path or "Fonts\\FRIZQT__.TTF", px + textBump(), t.font and "" or (flags or ""))
       if obj.SetShadowOffset then obj:SetShadowOffset(t.shadow and 1 or 0, t.shadow and -1 or 0) end
       K.FONT[size] = fname
     else
@@ -77,8 +85,22 @@ end
 K.ApplyTheme("light")
 -- The saved choice (Settings): frames are built after login, so they all get it.
 ns.On("ADDON_LOADED", function()
-  if ns.db and ns.db.settings and ns.db.settings.theme and ns.db.settings.theme ~= K.theme then K.ApplyTheme(ns.db.settings.theme) end
+  if ns.db and ns.db.settings then K.ApplyTheme(ns.db.settings.theme or "light") end
 end)
+
+-- Crisp lines: the size of one screen pixel in the window's units, so borders and dividers
+-- land exactly on a pixel instead of being blurred across two (or vanishing).
+K.scale = 1 -- the CraftPath window's own scale (Settings "Window size")
+function K.Px()
+  local ok, factor = pcall(function()
+    if PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() end
+    local _, h = GetPhysicalScreenSize()
+    return 768 / h
+  end)
+  local ui = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+  if not ok or type(factor) ~= "number" or type(ui) ~= "number" or ui <= 0 then return 1 end
+  return factor / (ui * (K.scale or 1))
+end
 
 function K.Hex(color, text)
   return "|cff" .. (K.HEX[color] or color) .. tostring(text) .. "|r"
@@ -105,7 +127,7 @@ function K.H(f, default) local h = f and f.GetHeight and f:GetHeight(); return (
 
 function K.Skin(f, bg, border)
   if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = K.Px() })
     f:SetBackdropColor(unpack(bg or K.C.panel))
     f:SetBackdropBorderColor(unpack(border or K.C.line))
   end
@@ -139,7 +161,7 @@ function K.FadeLine(parent, color)
   local c = color or K.C.goldLine
   local ok = CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(c[1], c[2], c[3], 1), CreateColor(c[1], c[2], c[3], 0))
   if not ok then t:SetColorTexture(c[1], c[2], c[3], 0.8) end
-  t:SetHeight(1)
+  t:SetHeight(K.Px())
   return t
 end
 
@@ -568,7 +590,7 @@ function K.LineChart(parent)
   f.bottom = K.Text(f, "small", K.C.mute); f.bottom:SetPoint("BOTTOMLEFT", 6, PADB - 4)
   f.first = K.Text(f, "small", K.C.mute); f.first:SetPoint("BOTTOMLEFT", PADL, 3)
   f.last = K.Text(f, "small", K.C.mute); f.last:SetPoint("BOTTOMRIGHT", -PADR, 3); f.last:SetJustifyH("RIGHT")
-  f.ref = f:CreateTexture(nil, "ARTWORK"); f.ref:SetHeight(1); f.ref:SetColorTexture(unpack(K.C.mute))
+  f.ref = f:CreateTexture(nil, "ARTWORK"); f.ref:SetHeight(K.Px()); f.ref:SetColorTexture(unpack(K.C.mute))
   f.refText = K.Text(f, "small", K.C.mute)
   f:SetScript("OnSizeChanged", function(self)
     local a = self.drawn
@@ -634,7 +656,7 @@ function K.BarChart(parent)
   local f = K.Frame(parent, K.C.box, K.C.line)
   f.bars, f.texts = {}, {}
   f.msg = K.Text(f, "small", K.C.mute); f.msg:SetPoint("CENTER")
-  f.zero = f:CreateTexture(nil, "ARTWORK"); f.zero:SetHeight(1); f.zero:SetColorTexture(unpack(K.C.line))
+  f.zero = f:CreateTexture(nil, "ARTWORK"); f.zero:SetHeight(K.Px()); f.zero:SetColorTexture(unpack(K.C.line))
   function f:SetValues(values, labels, empty)
     self.drawn = { values, labels, empty }
     local W, H = K.W(self, 240), K.H(self, 100)
