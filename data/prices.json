@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T16:24:46+00:00",
+ "updated": "2026-12-31T18:43:54+00:00",
  "note": "Lowest buyout from the site owner's CraftPath scans (Horde). Prices change constantly; the addon uses your own live scan.",
  "prices": {
   "9-60 Battery Pack": {
@@ -93,13 +93,13 @@
    "days": 2
   },
   "Arcane Crystal": {
-   "p": 90508,
-   "t": 1798637260,
-   "q": 1041,
+   "p": 91999,
+   "t": 1798742634,
+   "q": 665,
    "low": 90043,
-   "med": 90508,
+   "med": 91999,
    "high": 99280,
-   "days": 4
+   "days": 5
   },
   "Arcane Elixir": {
    "p": 3980,
